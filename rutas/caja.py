@@ -324,6 +324,8 @@ def resumen():
         pagina_historial = max(1, min(int(request.args.get("pagina", "1")), 1_000_000))
     except ValueError:
         pagina_historial = 1
+    historial_anterior = pagina_historial > 1
+    historial_siguiente = False
     f_tipo = request.args.get("tipo", "")
     if f_tipo not in ("ingresos", "egresos", "pagos", "otros_ingresos"):
         f_tipo = ""
@@ -573,6 +575,8 @@ def resumen():
 
     if historial_modo != "todos":
         movs = [m for m in movs if _pasa_filtros(m)]
+
+    if recibo_q and "ver_recibos" in permisos_actuales():
         try:
             for tabla, tipo, fecha_col, usuario_col in (
                 ("pagos", "PAGO", "fecha_pago", "usuario_id"),

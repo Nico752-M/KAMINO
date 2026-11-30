@@ -385,16 +385,9 @@
         {{ 'Todas las fechas · Página ' ~ pagina_historial if historial_modo == 'todos' else 'Movimientos del ' ~ dia.strftime('%d/%m/%Y') }}
         {% if historial_modo == 'todos' %} · Mostrando hasta 50 recibos por página{% endif %}
       </p>
-
-      <p class="cash-history-date">
-        {{ 'Todas las fechas · Página ' ~ pagina_historial if historial_modo == 'todos' else 'Movimientos del ' ~ dia.strftime('%d/%m/%Y') }}
-        {% if historial_modo == 'todos' %} · Mostrando hasta 50 recibos por página{% endif %}
-      </p>
       {% set total_f = movs|rejectattr('anulado')|sum(attribute='valor') %}
       <p class="hint">{{ movs|length }} movimiento(s) · Suma de los válidos mostrados:
         <strong>{{ total_f|cop }}</strong></p>
-
-      {% if recibo_q and 'ver_recibos' in permisos %}
 
       {% if recibo_q and 'ver_recibos' in permisos %}
       {% if busqueda_recibos %}
