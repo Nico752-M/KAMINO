@@ -324,8 +324,48 @@ def resumen():
         pagina_historial = max(1, min(int(request.args.get("pagina", "1")), 1_000_000))
     except ValueError:
         pagina_historial = 1
-    historial_anterior = pagina_historial > 1
-    historial_siguiente = False
+    f_tipo = request.args.get("tipo", "")
+    if f_tipo not in ("ingresos", "egresos", "pagos", "otros_ingresos"):
+        f_tipo = ""
+    f_medio = request.args.get("medio", "")
+    if f_medio not in ("Efectivo", "Transferencia", "Nequi", "Daviplata", "Sistecredit", "Otro"):
+        f_medio = ""
+    f_estado = request.args.get("estado", "")
+    if f_estado not in ("validos", "anulados", "pendientes"):
+        f_estado = ""
+    f_traslados = request.args.get("traslados", "")
+    if f_traslados not in ("ocultar", "solo"):
+        f_traslados = ""
+    f_texto = request.args.get("q", "").strip()[:60]
+    filtros = {"tipo": f_tipo, "medio": f_medio, "estado": f_estado,
+               "traslados": f_traslados, "q": f_texto}
+
+    def _pasa_filtros(m):
+        if f_tipo == "ingresos" and m["tipo"] == "salida":
+            return False
+        if f_tipo == "egresos" and m["tipo"] != "salida":
+            return False
+        if f_tipo == "pagos" and m["tipo"] != "pago":
+            return False
+        if f_tipo == "otros_ingresos" and m["tipo"] != "ingreso":
+            return False
+        if f_medio and m["metodo"] != f_medio:
+            return False
+        if f_estado == "validos" and m["anulado"]:
+            return False
+        if f_estado == "anulados" and not m["anulado"]:
+            return False
+        if f_estado == "pendientes" and (m["anulado"] or m["tipo"] != "pago" or m["confirmado"]):
+            return False
+        if f_traslados == "ocultar" and m["es_traslado"]:
+            return False
+        if f_traslados == "solo" and not m["es_traslado"]:
+            return False
+        if f_texto:
+            texto = " ".join(str(m.get(k) or "") for k in ("detalle", "recibo", "categoria", "cajero"))
+            if f_texto.upper() not in texto.upper():
+                return False
+        return True
     busqueda_recibos = []
     categorias_caja = []
     totales = {"efectivo": 0.0, "otros": 0.0, "ingresos": 0.0, "salidas": 0.0,
@@ -455,7 +495,34 @@ def resumen():
                 params_todos += (filtro_usuario,)
             if filtro_usuario is not None:
                 params_todos += (filtro_usuario,)
-            params_todos += ((pagina_historial - 1) * 50, 51)
+            condiciones, params_f = [], []
+            if f_tipo == "ingresos":
+                condiciones.append("tipo IN ('pago', 'ingreso')")
+            elif f_tipo == "egresos":
+                condiciones.append("tipo = 'salida'")
+            elif f_tipo == "pagos":
+                condiciones.append("tipo = 'pago'")
+            elif f_tipo == "otros_ingresos":
+                condiciones.append("tipo = 'ingreso'")
+            if f_medio:
+                condiciones.append("metodo = %s")
+                params_f.append(f_medio)
+            if f_estado == "validos":
+                condiciones.append("anulado = 0")
+            elif f_estado == "anulados":
+                condiciones.append("anulado = 1")
+            elif f_estado == "pendientes":
+                condiciones.append("tipo = 'pago' AND anulado = 0 AND confirmado = 0")
+            if f_traslados == "ocultar":
+                condiciones.append("es_traslado = 0")
+            elif f_traslados == "solo":
+                condiciones.append("es_traslado = 1")
+            if f_texto:
+                condiciones.append("(UPPER(detalle) LIKE %s OR UPPER(recibo) LIKE %s "
+                                   "OR UPPER(categoria) LIKE %s OR UPPER(cajero) LIKE %s)")
+                params_f.extend([f"%{f_texto.upper()}%"] * 4)
+            where_f = (" WHERE " + " AND ".join(condiciones)) if condiciones else ""
+            params_todos += tuple(params_f) + ((pagina_historial - 1) * 50, 51)
             filas_historial = db.fetchall(f"""
                 SELECT * FROM (
                     SELECT 'pago' AS tipo, p.numero_recibo AS recibo, p.fecha_pago AS momento,
@@ -483,7 +550,7 @@ def resumen():
                     FROM salidas_caja s
                     LEFT JOIN usuarios u ON u.id = s.usuario_id
                     WHERE 1 = 1{filtro_salida_todos}
-                )
+                ){where_f}
                 ORDER BY momento DESC
                 OFFSET %s ROWS FETCH NEXT %s ROWS ONLY
             """, params_todos)
@@ -504,7 +571,8 @@ def resumen():
             current_app.logger.exception("No se pudo consultar el historial completo de caja")
             error = error or "No se pudo cargar el historial de caja."
 
-    if recibo_q and "ver_recibos" in permisos_actuales():
+    if historial_modo != "todos":
+        movs = [m for m in movs if _pasa_filtros(m)]
         try:
             for tabla, tipo, fecha_col, usuario_col in (
                 ("pagos", "PAGO", "fecha_pago", "usuario_id"),
@@ -652,7 +720,7 @@ def resumen():
                            historial_anterior=historial_anterior,
                            historial_siguiente=historial_siguiente,
                            categorias_caja=categorias_caja,
-                           reporte_categorias=reporte_categorias)
+                           reporte_categorias=reporte_categorias, filtros=filtros)
 
 
 @bp.route("/caja/abrir", methods=["POST"])

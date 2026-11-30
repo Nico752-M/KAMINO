@@ -7,337 +7,539 @@
   <div>
     <span class="eyebrow">OPERACIÓN</span>
     <h2 class="section-title">{{ 'Control de cajas' if admin else 'Mi caja' }}</h2>
-    <p class="section-desc">{{ 'Consolidado diario y cierres por cajero.' if admin else 'Abre tu turno, registra y consulta tus movimientos.' }}</p>
+    <p class="section-desc">
+      {{ 'Consolidado diario y cierres por cajero.' if admin else 'Abre tu turno, registra y consulta tus movimientos.' }}
+    </p>
   </div>
   <form method="get" class="cash-filter">
     <input class="input-clean" type="date" name="fecha" value="{{ dia.isoformat() }}" aria-label="Fecha">
     {% if admin %}<select class="input-clean" name="cajero" aria-label="Filtrar por cajero">
       <option value="">Todos los cajeros</option>
-      {% for cajero in cajeros %}<option value="{{ cajero.id }}" {{ 'selected' if cajero_filtro == cajero.id|string }}>{{ cajero.nombre }}</option>{% endfor %}
+      {% for cajero in cajeros %}<option value="{{ cajero.id }}" {{ 'selected' if cajero_filtro == cajero.id|string }}>
+        {{ cajero.nombre }}</option>{% endfor %}
     </select>{% endif %}
     <button class="btn-action" type="submit"><i class="ri-search-line"></i> Consultar</button>
   </form>
 </div>
 
 {% if error %}<div class="alerta error">{{ error }}</div>{% endif %}
-{% if pagos_por_confirmar %}<div class="alerta error"><i class="ri-time-line"></i> Hay <strong>{{ pagos_por_confirmar }}</strong> pago(s) pendientes de confirmar. Confírmalos en la pestaña <strong>Pendientes</strong>.</div>{% endif %}
+{% if pagos_por_confirmar %}<div class="alerta error"><i class="ri-time-line"></i> Hay
+  <strong>{{ pagos_por_confirmar }}</strong> pago(s) pendientes de confirmar. Confírmalos en la pestaña
+  <strong>Pendientes</strong>.</div>{% endif %}
 {% if recibo_nuevo and 'ver_recibos' in permisos %}
 <div class="alerta ok">Imprime el comprobante original:
   <a class="btn-action green sm" target="_blank" rel="noopener"
-     href="{{ url_for('pagos.recibo', numero=recibo_nuevo) }}"><i class="ri-printer-line"></i> Imprimir comprobante</a>
+    href="{{ url_for('pagos.recibo', numero=recibo_nuevo) }}"><i class="ri-printer-line"></i> Imprimir comprobante</a>
 </div>
 {% endif %}
 
 <div class="tabs-scope cash-tabs">
   <div class="internal-tabs" role="tablist" aria-label="Secciones de caja">
-    <button type="button" class="{{ 'active' if tab_inicial == 'caja-turno' else '' }}" data-tab="caja-turno">Mi turno</button>
-    <button type="button" class="{{ 'active' if tab_inicial == 'caja-cierres' else '' }}" data-tab="caja-cierres">Cierres</button>
-    <button type="button" class="{{ 'active' if tab_inicial == 'caja-historial' else '' }}" data-tab="caja-historial">Historial</button>
-    {% if 'confirmar_pagos' in permisos %}<button type="button" class="{{ 'active' if tab_inicial == 'caja-pendientes' else '' }}" data-tab="caja-pendientes">Pendientes{% if pagos_por_confirmar %} ({{ pagos_por_confirmar }}){% endif %}</button>{% endif %}
+    <button type="button" class="{{ 'active' if tab_inicial == 'caja-turno' else '' }}" data-tab="caja-turno">Mi
+      turno</button>
+    <button type="button" class="{{ 'active' if tab_inicial == 'caja-cierres' else '' }}"
+      data-tab="caja-cierres">Cierres</button>
+    <button type="button" class="{{ 'active' if tab_inicial == 'caja-historial' else '' }}"
+      data-tab="caja-historial">Historial</button>
+    {% if 'confirmar_pagos' in permisos %}<button type="button"
+      class="{{ 'active' if tab_inicial == 'caja-pendientes' else '' }}"
+      data-tab="caja-pendientes">Pendientes{% if pagos_por_confirmar %}
+      ({{ pagos_por_confirmar }}){% endif %}</button>{% endif %}
   </div>
   <div id="caja-turno" class="subtab-content {{ 'active' if tab_inicial == 'caja-turno' else '' }}">
-{% if puede_cobrar %}
-  {% if caja_actual %}
-  <section class="cash-session-card">
-    <div class="cash-hero">
-      <div class="cash-hero-icon"><i class="ri-safe-2-line"></i></div>
-      <div>
-        <div class="cash-hero-label">Efectivo esperado en tu caja</div>
-        <div class="cash-hero-value">{{ caja_actual.efectivo_esperado|cop }}</div>
-        <p class="cash-hero-meta">Abierta {{ caja_actual.fecha_apertura.strftime('%d/%m/%Y · %H:%M') }} · Base {{ caja_actual.monto_apertura|cop }}</p>
+    {% if puede_cobrar %}
+    {% if caja_actual %}
+    <section class="cash-session-card">
+      <div class="cash-hero">
+        <div class="cash-hero-icon"><i class="ri-safe-2-line"></i></div>
+        <div>
+          <div class="cash-hero-label">Efectivo esperado en tu caja</div>
+          <div class="cash-hero-value">{{ caja_actual.efectivo_esperado|cop }}</div>
+          <p class="cash-hero-meta">Abierta {{ caja_actual.fecha_apertura.strftime('%d/%m/%Y · %H:%M') }} · Base
+            {{ caja_actual.monto_apertura|cop }}</p>
+        </div>
       </div>
-    </div>
-    <div class="cash-actions">
-      {% if 'ver_alumnos' in permisos %}<a class="btn-action green" href="{{ url_for('alumnos.lista') }}"><i class="ri-hand-coin-line"></i> Cobrar alumno</a>{% endif %}
-      {% if 'gestionar_caja' in permisos %}<button class="btn-action" type="button" id="btnMovimiento"><i class="ri-add-circle-line"></i> Registrar movimiento</button>{% endif %}
-      <button class="btn-action red" type="button" id="btnAbrirCierre"><i class="ri-lock-line"></i> Cerrar caja</button>
-    </div>
-  </section>
-  {% else %}
-  <section class="cash-session-card closed">
-    <div class="cash-hero">
-      <div class="cash-hero-icon"><i class="ri-lock-2-line"></i></div>
-      <div>
-        <div class="cash-hero-label">Todavía no tienes una caja abierta</div>
-        <p class="cash-hero-meta">Abre tu turno antes de recibir pagos. Cada movimiento quedará asociado a tu caja.</p>
+      <div class="cash-actions">
+        {% if 'ver_alumnos' in permisos %}<a class="btn-action green" href="{{ url_for('alumnos.lista') }}"><i
+            class="ri-hand-coin-line"></i> Cobrar alumno</a>{% endif %}
+        {% if 'gestionar_caja' in permisos %}<button class="btn-action" type="button" id="btnMovimiento"><i
+            class="ri-add-circle-line"></i> Registrar movimiento</button>{% endif %}
+        <button class="btn-action red" type="button" id="btnAbrirCierre"><i class="ri-lock-line"></i> Cerrar
+          caja</button>
       </div>
-    </div>
-    <form method="post" action="{{ url_for('caja.abrir') }}" class="cash-session-form">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="field"><label class="lbl" for="montoApertura">Base inicial en efectivo (COP)</label>
-        <input class="input-clean" id="montoApertura" name="monto_apertura" type="text" inputmode="numeric"
-               data-money-input value="0" required></div>
-      <button class="btn-action green" type="submit"><i class="ri-lock-unlock-line"></i> Abrir mi caja</button>
-    </form>
-  </section>
-  {% endif %}
-{% endif %}
+    </section>
+    {% else %}
+    <section class="cash-session-card closed">
+      <div class="cash-hero">
+        <div class="cash-hero-icon"><i class="ri-lock-2-line"></i></div>
+        <div>
+          <div class="cash-hero-label">Todavía no tienes una caja abierta</div>
+          <p class="cash-hero-meta">Abre tu turno antes de recibir pagos. Cada movimiento quedará asociado a tu caja.
+          </p>
+        </div>
+      </div>
+      <form method="post" action="{{ url_for('caja.abrir') }}" class="cash-session-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field"><label class="lbl" for="montoApertura">Base inicial en efectivo (COP)</label>
+          <input class="input-clean" id="montoApertura" name="monto_apertura" type="text" inputmode="numeric"
+            data-money-input value="0" required>
+        </div>
+        <button class="btn-action green" type="submit"><i class="ri-lock-unlock-line"></i> Abrir mi caja</button>
+      </form>
+    </section>
+    {% endif %}
+    {% endif %}
 
-<details class="cash-details">
-  <summary><i class="ri-time-line"></i> Movimientos de hoy ({{ movimientos_hoy|length }})</summary>
-  <div class="cash-details-content">
-    {% if movimientos_hoy %}
-    <div class="table-wrap"><table class="table-clean">
-      <thead><tr><th>Hora</th><th>Tipo</th><th>Detalle</th><th>Valor</th></tr></thead>
-      <tbody>{% for m in movimientos_hoy %}
-      <tr><td>{{ m.momento.strftime('%H:%M') }}</td>
-        <td>{{ 'Salida' if m.tipo == 'salida' else 'Ingreso' if m.tipo == 'ingreso' else 'Pago' }}</td>
-        <td>{{ m.detalle }}<br><small>{{ m.recibo }}</small></td>
-        <td>{{ m.valor|cop }}</td></tr>
-      {% endfor %}</tbody>
-    </table></div>
-    {% else %}<p class="hint">Aún no hay movimientos registrados hoy.</p>{% endif %}
-  </div>
-</details>
+    <details class="cash-details">
+      <summary><i class="ri-time-line"></i> Movimientos de hoy ({{ movimientos_hoy|length }})</summary>
+      <div class="cash-details-content">
+        {% if movimientos_hoy %}
+        <div class="table-wrap">
+          <table class="table-clean">
+            <thead>
+              <tr>
+                <th>Hora</th>
+                <th>Tipo</th>
+                <th>Detalle</th>
+                <th>Valor</th>
+              </tr>
+            </thead>
+            <tbody>{% for m in movimientos_hoy %}
+              <tr>
+                <td>{{ m.momento.strftime('%H:%M') }}</td>
+                <td>{{ 'Salida' if m.tipo == 'salida' else 'Ingreso' if m.tipo == 'ingreso' else 'Pago' }}</td>
+                <td>{{ m.detalle }}<br><small>{{ m.recibo }}</small></td>
+                <td>{{ m.valor|cop }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}<p class="hint">Aún no hay movimientos registrados hoy.</p>{% endif %}
+      </div>
+    </details>
 
   </div>
   <div id="caja-cierres" class="subtab-content {{ 'active' if tab_inicial == 'caja-cierres' else '' }}">
-{% if admin %}
-<div class="grid-stats cash-admin-stats">
-  <div class="stat-card green"><div class="stat-label">Efectivo recibido</div><div class="stat-value">{{ t.efectivo|cop }}</div></div>
-  <div class="stat-card"><div class="stat-label">Otros medios de pago</div><div class="stat-value">{{ t.otros|cop }}</div></div>
-  <div class="stat-card"><div class="stat-label">Ingresos / salidas</div><div class="stat-value">{{ (t.ingresos - t.salidas)|cop }}</div></div>
-  <div class="stat-card gold"><div class="stat-label">Efectivo esperado</div><div class="stat-value">{{ t.en_caja|cop }}</div></div>
-</div>
-
-<section class="card-bento cash-closings">
-  <div class="cash-block-heading">
-    <div><h3>Cierres por cajero</h3><p>{{ dia.strftime('%d/%m/%Y') }}</p></div>
-  </div>
-  {% if cajas %}
-  <div class="table-wrap"><table class="table-clean">
-    <thead><tr><th>Cajero / apertura</th><th>Base</th><th>Pagos efectivo</th><th>Ingresos − salidas</th><th>Esperado</th><th>Contado</th><th>Diferencia</th><th>Estado</th><th>Exportar</th></tr></thead>
-    <tbody>{% for c in cajas %}
-      <tr>
-        <td><strong>{{ c.cajero }}</strong><br><small>{{ c.fecha_apertura.strftime('%H:%M') }}</small></td>
-        <td>{{ c.monto_apertura|cop }}</td>
-        <td>{{ c.pagos_efectivo|cop }}</td>
-        <td>{{ (c.ingresos - c.salidas)|cop }}</td>
-        <td><strong>{{ c.efectivo_calculado|cop }}</strong></td>
-        <td>{{ c.contado_calculado|cop if c.estado == 'CERRADA' else '—' }}</td>
-        <td>{{ c.diferencia_calculada|cop if c.estado == 'CERRADA' else '—' }}</td>
-        <td><span class="badge-status {{ 'active' if c.estado == 'CERRADA' else 'pending' }}">{{ c.estado|capitalize }}</span>
-          {% if c.modificada_despues %}<br><span class="badge-status urgent" title="Esperado original: {{ c.efectivo_esperado_original|cop }}">Modificado después del cierre</span>
-          <br><small>{{ c.fecha_ultima_modificacion.strftime('%d/%m/%Y %H:%M') }}</small>{% endif %}</td>
-        <td>{% if c.estado == 'CERRADA' %}
-          <a class="btn-action sm" href="{{ url_for('caja.exportar_cierre_pdf', caja_id=c.id) }}">PDF</a>
-          <a class="btn-action sm" href="{{ url_for('caja.exportar_cierre_excel', caja_id=c.id) }}">Excel</a>
-        {% else %}—{% endif %}</td>
-      </tr>
-    {% endfor %}</tbody>
-  </table></div>
-  {% else %}<div class="vacio">No hay cajas para la fecha seleccionada.</div>{% endif %}
-</section>
-{% endif %}
-
-{% if not admin %}
-<section class="card-bento cash-closings">
-  <div class="cash-block-heading">
-    <div><h3>Mis cierres</h3><p>Exporta el resumen de una caja cerrada.</p></div>
-  </div>
-  {% set cierres = cajas|selectattr('estado', 'equalto', 'CERRADA')|list %}
-  {% if cierres %}
-  <div class="table-wrap"><table class="table-clean">
-    <thead><tr><th>Apertura</th><th>Cierre</th><th>Base</th><th>Esperado</th><th>Contado</th><th>Diferencia</th><th>Exportar</th></tr></thead>
-    <tbody>{% for c in cierres %}
-      <tr>
-        <td>{{ c.fecha_apertura.strftime('%d/%m/%Y %H:%M') }}</td>
-        <td>{{ c.fecha_cierre.strftime('%d/%m/%Y %H:%M') }}</td>
-        <td>{{ c.monto_apertura|cop }}</td>
-        <td>{{ c.efectivo_calculado|cop }}</td>
-        <td>{{ c.contado_calculado|cop }}</td>
-        <td>{{ c.diferencia_calculada|cop }}</td>
-        <td><a class="btn-action sm" href="{{ url_for('caja.exportar_cierre_pdf', caja_id=c.id) }}">PDF</a>
-          <a class="btn-action sm" href="{{ url_for('caja.exportar_cierre_excel', caja_id=c.id) }}">Excel</a></td>
-      </tr>
-    {% endfor %}</tbody>
-  </table></div>
-  {% else %}<div class="vacio">No hay cierres en la fecha seleccionada.</div>{% endif %}
-</section>
-{% endif %}
-
-<details class="cash-details">
-  <summary><i class="ri-bar-chart-box-line"></i> {{ 'Resumen de movimientos' if not admin else 'Totales de movimientos del día' }}</summary>
-  <div class="cash-details-content">
-    <div class="cash-summary">
-      <div class="cash-summary-item"><span>Pagos en efectivo</span><strong>{{ t.efectivo|cop }}</strong></div>
-      <div class="cash-summary-item"><span>Otros medios</span><strong>{{ t.otros|cop }}</strong></div>
-      <div class="cash-summary-item"><span>Ingresos manuales</span><strong>{{ t.ingresos|cop }}</strong></div>
-      <div class="cash-summary-item"><span>Salidas manuales</span><strong>{{ t.salidas|cop }}</strong></div>
+    {% if admin %}
+    <div class="grid-stats cash-admin-stats">
+      <div class="stat-card green">
+        <div class="stat-label">Efectivo recibido</div>
+        <div class="stat-value">{{ t.efectivo|cop }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Otros medios de pago</div>
+        <div class="stat-value">{{ t.otros|cop }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Ingresos / salidas</div>
+        <div class="stat-value">{{ (t.ingresos - t.salidas)|cop }}</div>
+      </div>
+      <div class="stat-card gold">
+        <div class="stat-label">Efectivo esperado</div>
+        <div class="stat-value">{{ t.en_caja|cop }}</div>
+      </div>
     </div>
-  </div>
-</details>
+
+    <section class="card-bento cash-closings">
+      <div class="cash-block-heading">
+        <div>
+          <h3>Cierres por cajero</h3>
+          <p>{{ dia.strftime('%d/%m/%Y') }}</p>
+        </div>
+      </div>
+      {% if cajas %}
+      <div class="table-wrap">
+        <table class="table-clean">
+          <thead>
+            <tr>
+              <th>Cajero / apertura</th>
+              <th>Base</th>
+              <th>Pagos efectivo</th>
+              <th>Ingresos − salidas</th>
+              <th>Esperado</th>
+              <th>Contado</th>
+              <th>Diferencia</th>
+              <th>Estado</th>
+              <th>Exportar</th>
+            </tr>
+          </thead>
+          <tbody>{% for c in cajas %}
+            <tr>
+              <td><strong>{{ c.cajero }}</strong><br><small>{{ c.fecha_apertura.strftime('%H:%M') }}</small></td>
+              <td>{{ c.monto_apertura|cop }}</td>
+              <td>{{ c.pagos_efectivo|cop }}</td>
+              <td>{{ (c.ingresos - c.salidas)|cop }}</td>
+              <td><strong>{{ c.efectivo_calculado|cop }}</strong></td>
+              <td>{{ c.contado_calculado|cop if c.estado == 'CERRADA' else '—' }}</td>
+              <td>{{ c.diferencia_calculada|cop if c.estado == 'CERRADA' else '—' }}</td>
+              <td><span
+                  class="badge-status {{ 'active' if c.estado == 'CERRADA' else 'pending' }}">{{ c.estado|capitalize }}</span>
+                {% if c.modificada_despues %}<br><span class="badge-status urgent"
+                  title="Esperado original: {{ c.efectivo_esperado_original|cop }}">Modificado después del cierre</span>
+                <br><small>{{ c.fecha_ultima_modificacion.strftime('%d/%m/%Y %H:%M') }}</small>{% endif %}
+              </td>
+              <td>{% if c.estado == 'CERRADA' %}
+                <a class="btn-action sm" href="{{ url_for('caja.exportar_cierre_pdf', caja_id=c.id) }}">PDF</a>
+                <a class="btn-action sm" href="{{ url_for('caja.exportar_cierre_excel', caja_id=c.id) }}">Excel</a>
+                {% else %}—{% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<div class="vacio">No hay cajas para la fecha seleccionada.</div>{% endif %}
+    </section>
+    {% endif %}
+
+    {% if not admin %}
+    <section class="card-bento cash-closings">
+      <div class="cash-block-heading">
+        <div>
+          <h3>Mis cierres</h3>
+          <p>Exporta el resumen de una caja cerrada.</p>
+        </div>
+      </div>
+      {% set cierres = cajas|selectattr('estado', 'equalto', 'CERRADA')|list %}
+      {% if cierres %}
+      <div class="table-wrap">
+        <table class="table-clean">
+          <thead>
+            <tr>
+              <th>Apertura</th>
+              <th>Cierre</th>
+              <th>Base</th>
+              <th>Esperado</th>
+              <th>Contado</th>
+              <th>Diferencia</th>
+              <th>Exportar</th>
+            </tr>
+          </thead>
+          <tbody>{% for c in cierres %}
+            <tr>
+              <td>{{ c.fecha_apertura.strftime('%d/%m/%Y %H:%M') }}</td>
+              <td>{{ c.fecha_cierre.strftime('%d/%m/%Y %H:%M') }}</td>
+              <td>{{ c.monto_apertura|cop }}</td>
+              <td>{{ c.efectivo_calculado|cop }}</td>
+              <td>{{ c.contado_calculado|cop }}</td>
+              <td>{{ c.diferencia_calculada|cop }}</td>
+              <td><a class="btn-action sm" href="{{ url_for('caja.exportar_cierre_pdf', caja_id=c.id) }}">PDF</a>
+                <a class="btn-action sm" href="{{ url_for('caja.exportar_cierre_excel', caja_id=c.id) }}">Excel</a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<div class="vacio">No hay cierres en la fecha seleccionada.</div>{% endif %}
+    </section>
+    {% endif %}
+
+    <details class="cash-details">
+      <summary><i class="ri-bar-chart-box-line"></i>
+        {{ 'Resumen de movimientos' if not admin else 'Totales de movimientos del día' }}</summary>
+      <div class="cash-details-content">
+        <div class="cash-summary">
+          <div class="cash-summary-item"><span>Pagos en efectivo</span><strong>{{ t.efectivo|cop }}</strong></div>
+          <div class="cash-summary-item"><span>Otros medios</span><strong>{{ t.otros|cop }}</strong></div>
+          <div class="cash-summary-item"><span>Ingresos manuales</span><strong>{{ t.ingresos|cop }}</strong></div>
+          <div class="cash-summary-item"><span>Salidas manuales</span><strong>{{ t.salidas|cop }}</strong></div>
+        </div>
+      </div>
+    </details>
 
   </div>
   {% if 'confirmar_pagos' in permisos %}
   <div id="caja-pendientes" class="subtab-content {{ 'active' if tab_inicial == 'caja-pendientes' else '' }}">
-<section class="card-bento cash-history">
-  <div class="cash-block-heading">
-    <div><h3>Pagos pendientes de confirmar</h3><p>Abonos y pagos totales de todas las fechas. Al confirmar, el pago queda registrado con tu nombre.</p></div>
-  </div>
-  {% if pagos_pendientes %}
-  <div class="table-wrap"><table class="table-clean">
-    <thead><tr><th>Fecha</th><th>Recibo</th><th>Alumno</th><th>Concepto</th><th>Método</th><th>Valor</th><th>Cajero</th><th></th></tr></thead>
-    <tbody>{% for p in pagos_pendientes %}
-      <tr>
-        <td>{{ p.fecha_pago.strftime('%d/%m/%Y %H:%M') if p.fecha_pago else '' }}</td>
-        <td>{{ p.numero_recibo }}</td>
-        <td>{{ p.alumno or '—' }}{% if p.documento %}<br><small>{{ p.documento }}</small>{% endif %}</td>
-        <td>{{ p.concepto }}</td>
-        <td>{{ p.metodo_pago }}</td>
-        <td>{{ p.valor|cop }}</td>
-        <td>{{ p.cajero or '—' }}</td>
-        <td>
-          <form method="post" action="{{ url_for('alumnos.confirmar_pago', numero=p.numero_recibo) }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="hidden" name="origen" value="pendientes">
-            <button class="btn-action sm" type="submit"><i class="ri-check-double-line"></i> Confirmar</button>
-          </form>
-          {% if 'anular_pagos' in permisos %}
-          <form method="post" action="{{ url_for('alumnos.anular_pago', numero=p.numero_recibo) }}"
-                data-reason-confirm
-                data-reason-prompt="Escribe el motivo obligatorio para anular este pago."
-                data-confirm-message="¿Anular este pago? Dejará de sumar en caja. El recibo y su registro no se borrarán.">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="hidden" name="origen" value="pendientes">
-            <input type="hidden" name="motivo" maxlength="500">
-            <button class="btn-action red sm" type="submit"><i class="ri-close-circle-line"></i> Anular</button>
-          </form>
-          {% endif %}
-        </td>
-      </tr>
-    {% endfor %}</tbody>
-  </table></div>
-  {% else %}<p class="hint">No hay pagos pendientes de confirmar.</p>{% endif %}
-</section>
+    <section class="card-bento cash-history">
+      <div class="cash-block-heading">
+        <div>
+          <h3>Pagos pendientes de confirmar</h3>
+          <p>Abonos y pagos totales de todas las fechas. Al confirmar, el pago queda registrado con tu nombre.</p>
+        </div>
+      </div>
+      {% if pagos_pendientes %}
+      <div class="table-wrap">
+        <table class="table-clean">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Recibo</th>
+              <th>Alumno</th>
+              <th>Concepto</th>
+              <th>Método</th>
+              <th>Valor</th>
+              <th>Cajero</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>{% for p in pagos_pendientes %}
+            <tr>
+              <td>{{ p.fecha_pago.strftime('%d/%m/%Y %H:%M') if p.fecha_pago else '' }}</td>
+              <td>{{ p.numero_recibo }}</td>
+              <td>{{ p.alumno or '—' }}{% if p.documento %}<br><small>{{ p.documento }}</small>{% endif %}</td>
+              <td>{{ p.concepto }}</td>
+              <td>{{ p.metodo_pago }}</td>
+              <td>{{ p.valor|cop }}</td>
+              <td>{{ p.cajero or '—' }}</td>
+              <td>
+                <form method="post" action="{{ url_for('alumnos.confirmar_pago', numero=p.numero_recibo) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="origen" value="pendientes">
+                  <button class="btn-action sm" type="submit"><i class="ri-check-double-line"></i> Confirmar</button>
+                </form>
+                {% if 'anular_pagos' in permisos %}
+                <form method="post" action="{{ url_for('alumnos.anular_pago', numero=p.numero_recibo) }}"
+                  data-reason-confirm data-reason-prompt="Escribe el motivo obligatorio para anular este pago."
+                  data-confirm-message="¿Anular este pago? Dejará de sumar en caja. El recibo y su registro no se borrarán.">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="origen" value="pendientes">
+                  <input type="hidden" name="motivo" maxlength="500">
+                  <button class="btn-action red sm" type="submit"><i class="ri-close-circle-line"></i> Anular</button>
+                </form>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<p class="hint">No hay pagos pendientes de confirmar.</p>{% endif %}
+    </section>
   </div>
   {% endif %}
   <div id="caja-historial" class="subtab-content {{ 'active' if tab_inicial == 'caja-historial' else '' }}">
-<section class="card-bento cash-history">
-  <div class="cash-block-heading">
-    <div><h3>Historial de caja</h3><p>Consulta movimientos y reimprime sus recibos.</p></div>
-  </div>
-  <div class="cash-history-toolbar">
-    <form method="get" action="{{ url_for('caja.resumen') }}" class="cash-history-filter">
-      <input type="hidden" name="fecha" value="{{ dia.isoformat() }}">
-      {% if cajero_filtro %}<input type="hidden" name="cajero" value="{{ cajero_filtro }}">{% endif %}
-      <div class="field"><label class="lbl" for="historialModo">Mostrar</label>
-        <select class="input-clean" id="historialModo" name="historial">
-          <option value="dia" {{ 'selected' if historial_modo == 'dia' }}>Día seleccionado</option>
-          <option value="todos" {{ 'selected' if historial_modo == 'todos' }}>Todas las fechas</option>
-        </select></div>
-      <button class="btn-action" type="submit"><i class="ri-search-line"></i> Consultar</button>
-    </form>
-    {% if 'ver_recibos' in permisos %}
-    <form method="get" action="{{ url_for('caja.resumen') }}" class="cash-receipt-search">
-      <input type="hidden" name="fecha" value="{{ dia.isoformat() }}">
-      <input type="hidden" name="historial" value="{{ historial_modo }}">
-      {% if cajero_filtro %}<input type="hidden" name="cajero" value="{{ cajero_filtro }}">{% endif %}
-      <label class="lbl" for="buscarRecibo">Buscar recibo</label>
-      <div><input class="input-clean" id="buscarRecibo" name="recibo" value="{{ recibo_q }}"
-                  maxlength="50" placeholder="ING-001" required>
-        <button class="btn-action" type="submit" aria-label="Buscar recibo"><i class="ri-search-line"></i></button></div>
-    </form>
-    {% endif %}
-  </div>
-  <p class="cash-history-date">
-    {{ 'Todas las fechas · Página ' ~ pagina_historial if historial_modo == 'todos' else 'Movimientos del ' ~ dia.strftime('%d/%m/%Y') }}
-    {% if historial_modo == 'todos' %} · Mostrando hasta 50 recibos por página{% endif %}
-  </p>
+    <section class="card-bento cash-history">
+      <div class="cash-block-heading">
+        <div>
+          <h3>Historial de caja</h3>
+          <p>Consulta movimientos y reimprime sus recibos.</p>
+        </div>
+      </div>
+      <div class="cash-history-toolbar">
+        <form method="get" action="{{ url_for('caja.resumen') }}" class="cash-history-filter">
+          <input type="hidden" name="fecha" value="{{ dia.isoformat() }}">
+          {% if cajero_filtro %}<input type="hidden" name="cajero" value="{{ cajero_filtro }}">{% endif %}
+          <div class="field"><label class="lbl" for="historialModo">Mostrar</label>
+            <select class="input-clean" id="historialModo" name="historial">
+              <option value="dia" {{ 'selected' if historial_modo == 'dia' }}>Día seleccionado</option>
+              <option value="todos" {{ 'selected' if historial_modo == 'todos' }}>Todas las fechas</option>
+            </select>
+          </div>
+          <div class="field"><label class="lbl" for="fTipo">Tipo</label>
+            <select class="input-clean" id="fTipo" name="tipo">
+              <option value="">Todos</option>
+              <option value="ingresos" {{ 'selected' if filtros.tipo == 'ingresos' }}>Ingresos (pagos + otros)</option>
+              <option value="egresos" {{ 'selected' if filtros.tipo == 'egresos' }}>Egresos</option>
+              <option value="pagos" {{ 'selected' if filtros.tipo == 'pagos' }}>Solo pagos de alumnos</option>
+              <option value="otros_ingresos" {{ 'selected' if filtros.tipo == 'otros_ingresos' }}>Solo otros ingresos
+              </option>
+            </select>
+          </div>
+          <div class="field"><label class="lbl" for="fMedio">Medio</label>
+            <select class="input-clean" id="fMedio" name="medio">
+              <option value="">Todos</option>
+              {% for mp in ['Efectivo','Transferencia','Nequi','Daviplata','Sistecredit','Otro'] %}
+              <option value="{{ mp }}" {{ 'selected' if filtros.medio == mp }}>{{ mp }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field"><label class="lbl" for="fEstado">Estado</label>
+            <select class="input-clean" id="fEstado" name="estado">
+              <option value="">Todos</option>
+              <option value="validos" {{ 'selected' if filtros.estado == 'validos' }}>Válidos</option>
+              <option value="anulados" {{ 'selected' if filtros.estado == 'anulados' }}>Anulados</option>
+              <option value="pendientes" {{ 'selected' if filtros.estado == 'pendientes' }}>Pagos pendientes de
+                confirmar</option>
+            </select>
+          </div>
+          <div class="field"><label class="lbl" for="fTraslados">Traslados</label>
+            <select class="input-clean" id="fTraslados" name="traslados">
+              <option value="">Incluir</option>
+              <option value="ocultar" {{ 'selected' if filtros.traslados == 'ocultar' }}>Ocultar traslados</option>
+              <option value="solo" {{ 'selected' if filtros.traslados == 'solo' }}>Solo traslados</option>
+            </select>
+          </div>
+          <div class="field"><label class="lbl" for="fTexto">Buscar</label>
+            <input class="input-clean" id="fTexto" name="q" value="{{ filtros.q }}" maxlength="60"
+              placeholder="Alumno, recibo, categoría, cajero">
+          </div>
+          <button class="btn-action" type="submit"><i class="ri-search-line"></i> Consultar</button>
+          <a class="btn-action sm"
+            href="{{ url_for('caja.resumen', fecha=dia.isoformat(), cajero=cajero_filtro) }}">Limpiar</a>
+        </form>
+        {% if 'ver_recibos' in permisos %}
+        <form method="get" action="{{ url_for('caja.resumen') }}" class="cash-receipt-search">
+          <input type="hidden" name="fecha" value="{{ dia.isoformat() }}">
+          <input type="hidden" name="historial" value="{{ historial_modo }}">
+          {% if cajero_filtro %}<input type="hidden" name="cajero" value="{{ cajero_filtro }}">{% endif %}
+          <label class="lbl" for="buscarRecibo">Buscar recibo</label>
+          <div><input class="input-clean" id="buscarRecibo" name="recibo" value="{{ recibo_q }}" maxlength="50"
+              placeholder="ING-001" required>
+            <button class="btn-action" type="submit" aria-label="Buscar recibo"><i class="ri-search-line"></i></button>
+          </div>
+        </form>
+        {% endif %}
+      </div>
+      <p class="cash-history-date">
+        {{ 'Todas las fechas · Página ' ~ pagina_historial if historial_modo == 'todos' else 'Movimientos del ' ~ dia.strftime('%d/%m/%Y') }}
+        {% if historial_modo == 'todos' %} · Mostrando hasta 50 recibos por página{% endif %}
+      </p>
 
-  {% if recibo_q and 'ver_recibos' in permisos %}
-    {% if busqueda_recibos %}
-    <div class="table-wrap cash-receipt-results"><table class="table-clean">
-      <thead><tr><th>Tipo</th><th>Número</th><th>Concepto</th><th>Valor</th><th>Estado</th><th></th></tr></thead>
-      <tbody>{% for recibo in busqueda_recibos %}
-        <tr><td>{{ recibo.tipo }}</td><td>{{ recibo.numero_recibo }}</td><td>{{ recibo.concepto }}</td>
-          <td>{{ recibo.valor|cop }}</td>
-          <td>{{ 'Anulado' if recibo.anulado else 'Válido' }}</td>
-          <td><a class="btn-action sm" target="_blank" rel="noopener"
-                 href="{{ url_for('pagos.recibo', numero=recibo.numero_recibo, copia=1) }}">
-            <i class="ri-printer-line"></i> Reimprimir</a></td></tr>
-      {% endfor %}</tbody>
-    </table></div>
-    {% else %}<p class="hint">No se encontró el recibo {{ recibo_q }} en las cajas que puedes consultar.</p>{% endif %}
-  {% endif %}
+      <p class="cash-history-date">
+        {{ 'Todas las fechas · Página ' ~ pagina_historial if historial_modo == 'todos' else 'Movimientos del ' ~ dia.strftime('%d/%m/%Y') }}
+        {% if historial_modo == 'todos' %} · Mostrando hasta 50 recibos por página{% endif %}
+      </p>
+      {% set total_f = movs|rejectattr('anulado')|sum(attribute='valor') %}
+      <p class="hint">{{ movs|length }} movimiento(s) · Suma de los válidos mostrados:
+        <strong>{{ total_f|cop }}</strong></p>
 
-  {% if movs %}
-  <div class="table-wrap"><table class="table-clean">
-    <thead><tr>{% if historial_modo == 'todos' %}<th>Fecha</th>{% endif %}<th>Hora</th><th>Tipo</th><th>Detalle</th>{% if admin %}<th>Cajero</th>{% endif %}<th>Medio</th><th>Valor</th><th></th></tr></thead>
-    <tbody>{% for m in movs %}
-      <tr>
-        {% if historial_modo == 'todos' %}<td>{{ m.momento.strftime('%d/%m/%Y') }}</td>{% endif %}
-        <td>{{ m.momento.strftime('%H:%M') }}</td>
-        <td>{% if m.tipo == 'salida' %}<span class="badge-status urgent">Salida</span>
-            {% elif m.tipo == 'ingreso' %}<span class="badge-status active">Ingreso</span>
-            {% else %}<span class="badge-status paid">Pago</span>{% endif %}</td>
-        <td>{{ m.detalle }}
-          {% if m.categoria %}<br><small>Categoría: {{ m.categoria }}</small>{% endif %}
-          <br><small>{{ m.recibo }}
-          {% if m.anulado %}<span class="badge-status urgent">Anulado</span>
-          {% elif m.tipo == 'pago' %}<span class="badge-status {{ 'paid' if m.confirmado else 'urgent' }}">{{ 'Confirmado' if m.confirmado else 'Pendiente' }}</span>{% endif %}
-        </small>{% if m.anulado and m.motivo_anulacion %}<br><small>Motivo: {{ m.motivo_anulacion }}</small>{% endif %}</td>
-        {% if admin %}<td>{{ m.cajero or '—' }}</td>{% endif %}
-        <td>{{ m.metodo }}</td>
-        <td><strong style="color:{{ 'var(--text-muted)' if m.anulado else 'var(--accent-red)' if m.valor < 0 else 'var(--accent-green)' }}">{{ m.valor|cop }}</strong></td>
-        <td>
-          {% if 'ver_recibos' in permisos %}<a class="btn-action sm" target="_blank" rel="noopener"
-             href="{{ url_for('pagos.recibo', numero=m.recibo, copia=1) }}"><i class="ri-printer-line"></i> Reimprimir</a>{% endif %}
-          {% set puede_tocar = (not m.caja_cerrada) or ('editar_cierres' in permisos) %}
-          {% if not m.anulado and puede_tocar %}
-            {% if m.tipo == 'pago' and 'anular_pagos' in permisos %}
-            <form method="post" action="{{ url_for('alumnos.anular_pago', numero=m.recibo) }}" style="display:inline"
-                  data-reason-confirm
+      {% if recibo_q and 'ver_recibos' in permisos %}
+
+      {% if recibo_q and 'ver_recibos' in permisos %}
+      {% if busqueda_recibos %}
+      <div class="table-wrap cash-receipt-results">
+        <table class="table-clean">
+          <thead>
+            <tr>
+              <th>Tipo</th>
+              <th>Número</th>
+              <th>Concepto</th>
+              <th>Valor</th>
+              <th>Estado</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>{% for recibo in busqueda_recibos %}
+            <tr>
+              <td>{{ recibo.tipo }}</td>
+              <td>{{ recibo.numero_recibo }}</td>
+              <td>{{ recibo.concepto }}</td>
+              <td>{{ recibo.valor|cop }}</td>
+              <td>{{ 'Anulado' if recibo.anulado else 'Válido' }}</td>
+              <td><a class="btn-action sm" target="_blank" rel="noopener"
+                  href="{{ url_for('pagos.recibo', numero=recibo.numero_recibo, copia=1) }}">
+                  <i class="ri-printer-line"></i> Reimprimir</a></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<p class="hint">No se encontró el recibo {{ recibo_q }} en las cajas que puedes consultar.</p>
+      {% endif %}
+      {% endif %}
+
+      {% if movs %}
+      <div class="table-wrap">
+        <table class="table-clean">
+          <thead>
+            <tr>{% if historial_modo == 'todos' %}<th>Fecha</th>{% endif %}<th>Hora</th>
+              <th>Tipo</th>
+              <th>Detalle</th>{% if admin %}<th>Cajero</th>{% endif %}<th>Medio</th>
+              <th>Valor</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>{% for m in movs %}
+            <tr>
+              {% if historial_modo == 'todos' %}<td>{{ m.momento.strftime('%d/%m/%Y') }}</td>{% endif %}
+              <td>{{ m.momento.strftime('%H:%M') }}</td>
+              <td>{% if m.tipo == 'salida' %}<span class="badge-status urgent">Salida</span>
+                {% elif m.tipo == 'ingreso' %}<span class="badge-status active">Ingreso</span>
+                {% else %}<span class="badge-status paid">Pago</span>{% endif %}</td>
+              <td>{{ m.detalle }}
+                {% if m.categoria %}<br><small>Categoría: {{ m.categoria }}</small>{% endif %}
+                <br><small>{{ m.recibo }}
+                  {% if m.anulado %}<span class="badge-status urgent">Anulado</span>
+                  {% elif m.tipo == 'pago' %}<span
+                    class="badge-status {{ 'paid' if m.confirmado else 'urgent' }}">{{ 'Confirmado' if m.confirmado else 'Pendiente' }}</span>{% endif %}
+                </small>{% if m.anulado and m.motivo_anulacion %}<br><small>Motivo:
+                  {{ m.motivo_anulacion }}</small>{% endif %}
+              </td>
+              {% if admin %}<td>{{ m.cajero or '—' }}</td>{% endif %}
+              <td>{{ m.metodo }}</td>
+              <td><strong
+                  style="color:{{ 'var(--text-muted)' if m.anulado else 'var(--accent-red)' if m.valor < 0 else 'var(--accent-green)' }}">{{ m.valor|cop }}</strong>
+              </td>
+              <td>
+                {% if 'ver_recibos' in permisos %}<a class="btn-action sm" target="_blank" rel="noopener"
+                  href="{{ url_for('pagos.recibo', numero=m.recibo, copia=1) }}"><i class="ri-printer-line"></i>
+                  Reimprimir</a>{% endif %}
+                {% set puede_tocar = (not m.caja_cerrada) or ('editar_cierres' in permisos) %}
+                {% if not m.anulado and puede_tocar %}
+                {% if m.tipo == 'pago' and 'anular_pagos' in permisos %}
+                <form method="post" action="{{ url_for('alumnos.anular_pago', numero=m.recibo) }}"
+                  style="display:inline" data-reason-confirm
                   data-reason-prompt="Escribe el motivo obligatorio para anular este pago."
                   data-confirm-message="¿Anular este pago?{% if m.caja_cerrada %} Es de una caja ya cerrada: el cierre se recalculará y quedará marcado como modificado.{% endif %}">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <input type="hidden" name="motivo" maxlength="500">
-              <button class="btn-action red sm" type="submit"><i class="ri-close-circle-line"></i> Anular</button>
-            </form>
-            {% elif m.tipo != 'pago' and not m.es_traslado and 'gestionar_caja' in permisos %}
-            <button class="btn-action sm" type="button" data-editar-mov
-                    data-tipo="{{ m.tipo }}" data-numero="{{ m.recibo }}" data-concepto="{{ m.detalle }}"
-                    data-valor="{{ m.valor|abs|int }}" data-categoria="{{ m.categoria or '' }}"
-                    data-cerrada="{{ 1 if m.caja_cerrada else 0 }}"><i class="ri-edit-line"></i> Editar</button>
-            <form method="post" action="{{ url_for('caja.anular_movimiento', tipo=m.tipo, numero=m.recibo) }}" style="display:inline"
-                  data-reason-confirm
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="motivo" maxlength="500">
+                  <button class="btn-action red sm" type="submit"><i class="ri-close-circle-line"></i> Anular</button>
+                </form>
+                {% elif m.tipo != 'pago' and not m.es_traslado and 'gestionar_caja' in permisos %}
+                <button class="btn-action sm" type="button" data-editar-mov data-tipo="{{ m.tipo }}"
+                  data-numero="{{ m.recibo }}" data-concepto="{{ m.detalle }}" data-valor="{{ m.valor|abs|int }}"
+                  data-categoria="{{ m.categoria or '' }}" data-cerrada="{{ 1 if m.caja_cerrada else 0 }}"><i
+                    class="ri-edit-line"></i> Editar</button>
+                <form method="post" action="{{ url_for('caja.anular_movimiento', tipo=m.tipo, numero=m.recibo) }}"
+                  style="display:inline" data-reason-confirm
                   data-reason-prompt="Escribe el motivo obligatorio para anular este movimiento."
                   data-confirm-message="¿Anular este movimiento?{% if m.caja_cerrada %} Es de una caja ya cerrada: el cierre se recalculará y quedará marcado como modificado.{% endif %}">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <input type="hidden" name="motivo" maxlength="500">
-              <button class="btn-action red sm" type="submit"><i class="ri-close-circle-line"></i> Anular</button>
-            </form>
-            {% endif %}
-          {% endif %}
-        </td>
-      </tr>
-    {% endfor %}</tbody>
-  </table></div>
-  {% else %}<div class="vacio">No hay movimientos para esta consulta.</div>{% endif %}
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="motivo" maxlength="500">
+                  <button class="btn-action red sm" type="submit"><i class="ri-close-circle-line"></i> Anular</button>
+                </form>
+                {% endif %}
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<div class="vacio">No hay movimientos para esta consulta.</div>{% endif %}
 
-  <details class="cash-details">
-    <summary><i class="ri-pie-chart-line"></i> Resumen por categoría</summary>
-    <div class="cash-details-content">
-      {% if reporte_categorias %}
-      <div class="table-wrap"><table class="table-clean">
-        <thead><tr><th>Categoría</th><th>Ingresos</th><th>Salidas</th><th>Neto</th></tr></thead>
-        <tbody>{% for fila in reporte_categorias %}
-        <tr><td>{{ fila.categoria }}</td><td>{{ fila.ingresos|cop }}</td>
-          <td>{{ fila.salidas|cop }}</td><td><strong>{{ (fila.ingresos - fila.salidas)|cop }}</strong></td></tr>
-        {% endfor %}</tbody>
-      </table></div>
-      {% else %}<p class="hint">No hay movimientos con categoría para esta consulta.</p>{% endif %}
-    </div>
-  </details>
+      <details class="cash-details">
+        <summary><i class="ri-pie-chart-line"></i> Resumen por categoría</summary>
+        <div class="cash-details-content">
+          {% if reporte_categorias %}
+          <div class="table-wrap">
+            <table class="table-clean">
+              <thead>
+                <tr>
+                  <th>Categoría</th>
+                  <th>Ingresos</th>
+                  <th>Salidas</th>
+                  <th>Neto</th>
+                </tr>
+              </thead>
+              <tbody>{% for fila in reporte_categorias %}
+                <tr>
+                  <td>{{ fila.categoria }}</td>
+                  <td>{{ fila.ingresos|cop }}</td>
+                  <td>{{ fila.salidas|cop }}</td>
+                  <td><strong>{{ (fila.ingresos - fila.salidas)|cop }}</strong></td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}<p class="hint">No hay movimientos con categoría para esta consulta.</p>{% endif %}
+        </div>
+      </details>
 
-  {% if historial_modo == 'todos' and (historial_anterior or historial_siguiente) %}
-  <nav class="cash-history-pagination" aria-label="Páginas del historial">
-    {% if historial_anterior %}<a class="btn-action sm" href="{{ url_for('caja.resumen', fecha=dia.isoformat(), cajero=cajero_filtro, historial='todos', pagina=pagina_historial-1) }}"><i class="ri-arrow-left-line"></i> Anterior</a>{% else %}<span></span>{% endif %}
-    <span>Página {{ pagina_historial }}</span>
-    {% if historial_siguiente %}<a class="btn-action sm" href="{{ url_for('caja.resumen', fecha=dia.isoformat(), cajero=cajero_filtro, historial='todos', pagina=pagina_historial+1) }}">Siguiente <i class="ri-arrow-right-line"></i></a>{% endif %}
-  </nav>
-  {% endif %}
-</section>
+      {% if historial_modo == 'todos' and (historial_anterior or historial_siguiente) %}
+      <nav class="cash-history-pagination" aria-label="Páginas del historial">
+        {% if historial_anterior %}<a class="btn-action sm"
+          href="{{ url_for('caja.resumen', fecha=dia.isoformat(), cajero=cajero_filtro, historial='todos', pagina=pagina_historial-1, **filtros) }}"><i
+            class="ri-arrow-left-line"></i> Anterior</a>{% else %}<span></span>{% endif %}
+        <span>Página {{ pagina_historial }}</span>
+        {% if historial_siguiente %}<a class="btn-action sm"
+          href="{{ url_for('caja.resumen', fecha=dia.isoformat(), cajero=cajero_filtro, historial='todos', pagina=pagina_historial+1, **filtros) }}">Siguiente
+          <i class="ri-arrow-right-line"></i></a>{% endif %}
+      </nav>
+      {% endif %}
+    </section>
   </div>
 </div>
 
@@ -345,22 +547,24 @@
 <div class="modal-overlay cash-modal-overlay" id="cierreCajaModal" aria-hidden="true">
   <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="cierreCajaTitulo">
     <div class="modal-header">
-      <div><span class="eyebrow">FINALIZAR TURNO</span><h3 class="modal-title" id="cierreCajaTitulo">Cerrar mi caja</h3>
-        <p class="hint">Cuenta el efectivo físico antes de confirmar.</p></div>
+      <div><span class="eyebrow">FINALIZAR TURNO</span>
+        <h3 class="modal-title" id="cierreCajaTitulo">Cerrar mi caja</h3>
+        <p class="hint">Cuenta el efectivo físico antes de confirmar.</p>
+      </div>
       <button class="modal-close-btn" type="button" data-close-modal aria-label="Cerrar">&times;</button>
     </div>
     <form method="post" action="{{ url_for('caja.cerrar') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="cash-close-expected"><span>Efectivo esperado</span><strong>{{ caja_actual.efectivo_esperado|cop }}</strong></div>
+      <div class="cash-close-expected"><span>Efectivo
+          esperado</span><strong>{{ caja_actual.efectivo_esperado|cop }}</strong></div>
       <details class="cash-denomination-tool">
         <summary><i class="ri-coins-line"></i> Contar billetes y monedas</summary>
         <div class="cash-denominations">
           {% for denominacion in (100000, 50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50) %}
           <label class="cash-denomination">
             <span>{{ denominacion|cop }}</span>
-            <input type="number" min="0" step="1" value="0" inputmode="numeric"
-                   name="denominacion_{{ denominacion }}" data-denomination="{{ denominacion }}"
-                   aria-label="Cantidad de {{ denominacion|cop }}">
+            <input type="number" min="0" step="1" value="0" inputmode="numeric" name="denominacion_{{ denominacion }}"
+              data-denomination="{{ denominacion }}" aria-label="Cantidad de {{ denominacion|cop }}">
           </label>
           {% endfor %}
           <div class="cash-denomination-total">
@@ -368,11 +572,15 @@
           </div>
         </div>
       </details>
-      <div class="field"><label class="lbl" for="montoCierre">Efectivo contado (COP) <span class="required-mark">*</span></label>
-        <input class="input-clean" id="montoCierre" name="monto_cierre" type="text" inputmode="numeric"
-               data-money-input required></div>
+      <div class="field"><label class="lbl" for="montoCierre">Efectivo contado (COP) <span
+            class="required-mark">*</span></label>
+        <input class="input-clean" id="montoCierre" name="monto_cierre" type="text" inputmode="numeric" data-money-input
+          required>
+      </div>
       <div class="field"><label class="lbl" for="observacionesCierre">Observaciones (opcional)</label>
-        <textarea class="input-clean cash-textarea" id="observacionesCierre" name="observaciones" maxlength="1000"></textarea></div>
+        <textarea class="input-clean cash-textarea" id="observacionesCierre" name="observaciones"
+          maxlength="1000"></textarea>
+      </div>
       <div class="modal-footer">
         <button class="btn-action" type="button" data-close-modal>Volver</button>
         <button class="btn-action red" type="submit"><i class="ri-lock-line"></i> Confirmar cierre</button>
@@ -386,36 +594,47 @@
 <div class="modal-overlay cash-modal-overlay" id="movimientoCajaModal" aria-hidden="true">
   <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="movimientoCajaTitulo">
     <div class="modal-header">
-      <div><span class="eyebrow">MI CAJA</span><h3 class="modal-title" id="movimientoCajaTitulo">Registrar movimiento</h3>
-        <p class="hint">El movimiento se sumará únicamente a tu cierre.</p></div>
+      <div><span class="eyebrow">MI CAJA</span>
+        <h3 class="modal-title" id="movimientoCajaTitulo">Registrar movimiento</h3>
+        <p class="hint">El movimiento se sumará únicamente a tu cierre.</p>
+      </div>
       <button class="modal-close-btn" type="button" data-close-modal aria-label="Cerrar">&times;</button>
     </div>
     <div class="cash-movement-types" role="group" aria-label="Tipo de movimiento">
-      <button type="button" class="active" data-movement-type="ingreso"><i class="ri-add-circle-line"></i> Entrada</button>
+      <button type="button" class="active" data-movement-type="ingreso"><i class="ri-add-circle-line"></i>
+        Entrada</button>
       <button type="button" data-movement-type="salida"><i class="ri-indeterminate-circle-line"></i> Salida</button>
     </div>
     <form method="post" action="{{ url_for('caja.registrar_movimiento', tipo='ingreso') }}" id="movimientoCajaForm">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="field"><label class="lbl" for="movimientoConcepto">Concepto <span class="required-mark">*</span></label>
-        <input class="input-clean" id="movimientoConcepto" name="concepto" maxlength="200" required></div>
-      <div class="field"><label class="lbl" for="movimientoValor">Valor (COP) <span class="required-mark">*</span></label>
-        <input class="input-clean" id="movimientoValor" name="valor" type="text" inputmode="numeric"
-               data-money-input required></div>
+      <div class="field"><label class="lbl" for="movimientoConcepto">Concepto <span
+            class="required-mark">*</span></label>
+        <input class="input-clean" id="movimientoConcepto" name="concepto" maxlength="200" required>
+      </div>
+      <div class="field"><label class="lbl" for="movimientoValor">Valor (COP) <span
+            class="required-mark">*</span></label>
+        <input class="input-clean" id="movimientoValor" name="valor" type="text" inputmode="numeric" data-money-input
+          required>
+      </div>
       <div class="field"><label class="lbl" for="movimientoCategoria">Categoría (opcional)</label>
         <select class="input-clean" id="movimientoCategoria" name="categoria">
           <option value="">Sin categoría</option>
-          {% for categoria in categorias_caja %}<option value="{{ categoria.categoria }}">{{ categoria.categoria }}</option>{% endfor %}
-        </select></div>
+          {% for categoria in categorias_caja %}<option value="{{ categoria.categoria }}">{{ categoria.categoria }}
+          </option>{% endfor %}
+        </select>
+      </div>
       {% if destinos_banco %}
       <div class="field"><label class="lbl" for="movimientoDestino">¿Dónde entra o sale el dinero?</label>
         <select class="input-clean" id="movimientoDestino" name="destino">
           <option value="">Caja (efectivo)</option>
           {% for d in destinos_banco %}<option value="{{ d.valor }}">{{ d.texto }}</option>{% endfor %}
-        </select></div>
+        </select>
+      </div>
       {% endif %}
       <div class="modal-footer">
         <button class="btn-action" type="button" data-close-modal>Cancelar</button>
-        <button class="btn-action green" id="guardarMovimientoCaja" type="submit"><i class="ri-save-line"></i> Guardar entrada</button>
+        <button class="btn-action green" id="guardarMovimientoCaja" type="submit"><i class="ri-save-line"></i> Guardar
+          entrada</button>
       </div>
     </form>
   </div>
@@ -426,23 +645,35 @@
 <div class="modal-overlay cash-modal-overlay" id="editarMovModal" aria-hidden="true">
   <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="editarMovTitulo">
     <div class="modal-header">
-      <div><span class="eyebrow">CORREGIR</span><h3 class="modal-title" id="editarMovTitulo">Editar movimiento</h3>
-        <p class="hint" id="editarMovAviso"></p></div>
+      <div><span class="eyebrow">CORREGIR</span>
+        <h3 class="modal-title" id="editarMovTitulo">Editar movimiento</h3>
+        <p class="hint" id="editarMovAviso"></p>
+      </div>
       <button class="modal-close-btn" type="button" data-close-modal aria-label="Cerrar">&times;</button>
     </div>
     <form method="post" id="editarMovForm" action="">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="field"><label class="lbl" for="editarMovConcepto">Concepto <span class="required-mark">*</span></label>
-        <input class="input-clean" id="editarMovConcepto" name="concepto" maxlength="200" required></div>
-      <div class="field"><label class="lbl" for="editarMovValor">Valor (COP) <span class="required-mark">*</span></label>
-        <input class="input-clean" id="editarMovValor" name="valor" type="text" inputmode="numeric" data-money-input required></div>
+      <div class="field"><label class="lbl" for="editarMovConcepto">Concepto <span
+            class="required-mark">*</span></label>
+        <input class="input-clean" id="editarMovConcepto" name="concepto" maxlength="200" required>
+      </div>
+      <div class="field"><label class="lbl" for="editarMovValor">Valor (COP) <span
+            class="required-mark">*</span></label>
+        <input class="input-clean" id="editarMovValor" name="valor" type="text" inputmode="numeric" data-money-input
+          required>
+      </div>
       <div class="field"><label class="lbl" for="editarMovCategoria">Categoría (opcional)</label>
         <select class="input-clean" id="editarMovCategoria" name="categoria">
           <option value="">Sin categoría</option>
-          {% for categoria in categorias_caja %}<option value="{{ categoria.categoria }}">{{ categoria.categoria }}</option>{% endfor %}
-        </select></div>
-      <div class="field"><label class="lbl" for="editarMovMotivo">Motivo de la corrección <span class="required-mark">*</span></label>
-        <textarea class="input-clean cash-textarea" id="editarMovMotivo" name="motivo" maxlength="500" required></textarea></div>
+          {% for categoria in categorias_caja %}<option value="{{ categoria.categoria }}">{{ categoria.categoria }}
+          </option>{% endfor %}
+        </select>
+      </div>
+      <div class="field"><label class="lbl" for="editarMovMotivo">Motivo de la corrección <span
+            class="required-mark">*</span></label>
+        <textarea class="input-clean cash-textarea" id="editarMovMotivo" name="motivo" maxlength="500"
+          required></textarea>
+      </div>
       <div class="modal-footer">
         <button class="btn-action" type="button" data-close-modal>Cancelar</button>
         <button class="btn-action green" type="submit"><i class="ri-save-line"></i> Guardar corrección</button>
