@@ -40,6 +40,15 @@ PERMISOS_TIENDA = (
     "ver_tienda", "tienda_anular", "tienda_inventario", "tienda_servicios",
     "tienda_caja", "tienda_ganancias", "tienda_cuentas", "tienda_usuarios",
 )
+# Permisos de alumnos, matrículas, pagos, caja y bancos que también pueden tener los usuarios de la
+# tienda: trabajan sobre los datos propios de «Todo en Tránsito» (CEA_JAMES), nunca sobre los del CEA.
+PERMISOS_ESCUELA_TIENDA = (
+    "ver_dashboard", "ver_alumnos", "crear_matricula", "editar_alumnos", "eliminar_alumnos",
+    "ver_historial_pagos", "gestionar_costos", "ver_ganancias",
+    "registrar_pagos", "anular_pagos", "confirmar_pagos", "ver_recibos",
+    "ver_caja", "ver_todas_cajas", "ver_bancos", "gestionar_bancos", "gestionar_caja", "editar_cierres",
+    "ver_tramites", "marcar_runt",
+)
 # Plantillas con las que el administrador de la tienda puede crear usuarios.
 ROLES_TIENDA = ("tienda_admin", "tienda_cajero")
 # Roles que se consideran «de la tienda» (incluye «tienda», el rol de antes).
@@ -74,6 +83,6 @@ PERMISOS_POR_ROL = {
     "secretaria": _PANTALLAS | {"registrar_pagos", "ver_recibos", "marcar_runt"},
     "contadora": _PANTALLAS | {"ver_recibos"},
     "tienda": {"ver_tienda"},
-    "tienda_admin": set(PERMISOS_TIENDA),
+    "tienda_admin": set(PERMISOS_TIENDA) | set(PERMISOS_ESCUELA_TIENDA),
     "tienda_cajero": {"ver_tienda"},
 }
