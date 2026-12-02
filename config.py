@@ -42,6 +42,12 @@ class Config:
     CEA_NIT = os.environ.get("CEA_NIT", "").strip()
     CEA_CIUDAD = os.environ.get("CEA_CIUDAD", "").strip()
 
+    # Datos de «Todo en Tránsito» (James) para sus recibos y reportes de alumnos.
+    JAMES_NOMBRE = os.environ.get("JAMES_NOMBRE", "TODO EN TRÁNSITO").strip()
+    JAMES_NIT = os.environ.get("JAMES_NIT", "").strip()
+    JAMES_DIRECCION = os.environ.get("JAMES_DIRECCION", "").strip()
+    JAMES_CIUDAD = os.environ.get("JAMES_CIUDAD", CEA_CIUDAD).strip()
+
     if EN_PRODUCCION and not CEA_NIT:
         logging.warning("CEA_NIT no está configurado: los recibos saldrán sin NIT.")
 
