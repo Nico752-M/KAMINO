@@ -14,7 +14,10 @@ from werkzeug.security import generate_password_hash
 
 import auth
 import db
-from permisos import PERMISOS, PERMISOS_POR_ROL, PERMISOS_TIENDA, ROLES_DE_TIENDA, ROLES_TIENDA
+from permisos import (PERMISOS, PERMISOS_ESCUELA_TIENDA, PERMISOS_POR_ROL, PERMISOS_TIENDA,
+                      ROLES_DE_TIENDA, ROLES_TIENDA)
+
+_PERMISOS_PERMITIDOS = set(PERMISOS_TIENDA) | set(PERMISOS_ESCUELA_TIENDA)
 
 from . import bp
 from .rutas import api
@@ -36,8 +39,8 @@ def _permisos_enviados(d) -> set[str]:
     if not isinstance(crudo, list):
         raise DatosInvalidos("Marca los permisos del usuario.")
     permisos = {str(p) for p in crudo}
-    if not permisos.issubset(PERMISOS_TIENDA):
-        raise DatosInvalidos("Solo puedes dar permisos de la tienda.")
+    if not permisos.issubset(_PERMISOS_PERMITIDOS):
+        raise DatosInvalidos("Solo puedes dar permisos de la tienda o de alumnos y caja.")
     if "ver_tienda" not in permisos:
         raise DatosInvalidos("Todo usuario necesita el permiso «entrar y cobrar».")
     return permisos
@@ -51,7 +54,7 @@ def _validar_nombre_rol(nombre: str, rol: str):
 
 
 def _es_de_tienda(rol: str, permisos: set[str]) -> bool:
-    return rol in ROLES_DE_TIENDA and permisos.issubset(PERMISOS_TIENDA)
+    return rol in ROLES_DE_TIENDA and permisos.issubset(_PERMISOS_PERMITIDOS)
 
 
 def _lista_tienda() -> list[dict]:
@@ -82,7 +85,8 @@ def _respuesta():
     return jsonify(
         ok=True,
         usuarios=_lista_tienda(),
-        catalogo={c: PERMISOS[c] for c in PERMISOS_TIENDA},
+        catalogo={**{c: PERMISOS[c] for c in PERMISOS_TIENDA},
+                  **{c: f"Alumnos y caja · {PERMISOS[c]}" for c in PERMISOS_ESCUELA_TIENDA}},
         plantillas={r: sorted(PERMISOS_POR_ROL[r]) for r in ROLES_TIENDA},
         plantillaNombres=_ROL_TEXTO,
         yo=session.get("uid"),
