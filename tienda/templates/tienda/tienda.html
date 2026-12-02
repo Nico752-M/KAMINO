@@ -12,7 +12,7 @@
       {% if 'tienda_cuentas' in permisos %}<a href="#cuentas" data-vista="cuentas"><i class="ri-wallet-3-line"></i> Mis cuentas</a>{% endif %}
       {% if 'tienda_ganancias' in permisos %}<a href="#ganancias" data-vista="ganancias"><i class="ri-line-chart-line"></i> Ganancias</a>{% endif %}
       {% if 'tienda_usuarios' in permisos %}<a href="#usuarios" data-vista="usuarios"><i class="ri-user-settings-line"></i> Usuarios</a>{% endif %}
-      {% if volver %}<a href="{{ volver }}"><i class="ri-arrow-left-line"></i> Volver al CEA</a>{% endif %}
+      {% if volver %}<a href="{{ volver }}"><i class="ri-arrow-left-line"></i> {{ 'Alumnos y caja' if marca.clave == 'james' else 'Volver al CEA' }}</a>{% endif %}
       <a href="#" id="update-nav" class="update-nav" hidden><i class="ri-download-cloud-2-line"></i> Actualización disponible <span class="nav-badge">1</span></a>
     </nav>
 {% endblock %}
