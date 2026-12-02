@@ -3,6 +3,7 @@ import re
 import time
 import unicodedata
 from datetime import date, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 
 import oracledb
 from flask import Blueprint, current_app, flash, jsonify, redirect, render_template, request, session, url_for
@@ -12,11 +13,12 @@ from auth import login_required, permiso_requerido, permisos_actuales
 from servicios.matriculas import (
     ETIQUETA_TIPO, TIPO_CURSO, TIPO_RECATEGORIZACION, TIPO_RENOVACION, armar_categoria,
     concepto_pago, estado_matricula, tipo_de_categoria, tipo_desde_formulario,
+    TIPO_DESDE_FORMULARIO,
 )
 from servicios.cierres import recalcular_cierre
 from servicios.recibos import numero_recibo
 from servicios.validaciones import validar_datos_alumno, validar_responsable
-from utils import cacheado, hoy, parsear_pesos
+from utils import a_fecha, cacheado, hoy, parsear_pesos
 
 bp = Blueprint("alumnos", __name__)
 
@@ -138,6 +140,7 @@ def lista():
                        COALESCE(m.precio_total, 0) AS precio_total, m.fecha_registro,
                        COALESCE(m.descuento_valor, 0) AS descuento_valor,
                        COALESCE(m.descuento_porcentaje, 0) AS descuento_porcentaje,
+                       m.descuento_motivo,
                        a.numero_documento, a.nombres, a.apellidos,
                        COALESCE((SELECT SUM(p.valor) FROM pagos p
                                  WHERE p.id_matricula = m.id AND p.anulado = 0), 0) AS pagado,
@@ -277,6 +280,7 @@ def crear_matricula():
     metodo_pago = request.form.get("metodo_pago", "").strip()
     observaciones_abono = " ".join(request.form.get("observaciones", "").split()) or None
     acompanante = " ".join(request.form.get("acompanante", "").split()) or None
+    descuento_motivo = " ".join(request.form.get("descuento_motivo", "").split()) or None
 
     # Alumno que ya venía cursando antes de usar la app: conserva su fecha original y
     # lo que ya pagó queda como "abono histórico previo" (sin caja ni recibo de hoy).
@@ -320,6 +324,16 @@ def crear_matricula():
     if precio_base <= 0 or precio_base > 999_999_999_999 or precio <= 0 or precio > precio_base:
         flash("El total debe ser mayor a $0 y no puede superar el precio base.", "error")
         return redirect(url_for("alumnos.lista"))
+    if precio < precio_base:
+        # Hay descuento: hay que dejar escrito por qué se aplicó.
+        if not descuento_motivo:
+            flash("Escribe el motivo del descuento (por qué se le aplica al alumno).", "error")
+            return redirect(url_for("alumnos.lista"))
+        if len(descuento_motivo) > 500:
+            flash("El motivo del descuento admite hasta 500 caracteres.", "error")
+            return redirect(url_for("alumnos.lista"))
+    else:
+        descuento_motivo = None
     abono = parsear_pesos(abono_texto)
     if abono is None:
         flash("El abono inicial debe ser un valor entero en pesos.", "error")
@@ -355,7 +369,7 @@ def crear_matricula():
     cursos = [{
         "categoria_base": categoria_base, "categoria": categoria,
         "precio_base": precio_base, "precio": precio, "abono": abono,
-        "fecha": fecha_matricula, "runt": runt_ya,
+        "fecha": fecha_matricula, "runt": runt_ya, "motivo": descuento_motivo,
     }]
     extra_cats = request.form.getlist("extra_categoria")
     extra_bases = request.form.getlist("extra_precio_base")
@@ -363,6 +377,7 @@ def crear_matricula():
     extra_abonos = request.form.getlist("extra_abono")
     extra_fechas = request.form.getlist("extra_fecha")
     extra_runts = request.form.getlist("extra_runt")
+    extra_motivos = request.form.getlist("extra_descuento_motivo")
     if len(extra_cats) > 4:
         flash("Puedes registrar hasta 5 cursos a la vez.", "error")
         return redirect(url_for("alumnos.lista"))
@@ -384,6 +399,15 @@ def crear_matricula():
         if base_x <= 0 or base_x > 999_999_999_999 or total_x <= 0 or total_x > base_x:
             flash(f"El total del curso {n} debe ser mayor a $0 y no puede superar su precio base.", "error")
             return redirect(url_for("alumnos.lista"))
+        motivo_x = None
+        if total_x < base_x:
+            motivo_x = " ".join((extra_motivos[i] if i < len(extra_motivos) else "").split()) or None
+            if not motivo_x:
+                flash(f"Escribe el motivo del descuento del curso {n}.", "error")
+                return redirect(url_for("alumnos.lista"))
+            if len(motivo_x) > 500:
+                flash(f"El motivo del descuento del curso {n} admite hasta 500 caracteres.", "error")
+                return redirect(url_for("alumnos.lista"))
         abono_x = parsear_pesos((extra_abonos[i] if i < len(extra_abonos) else "") or "0")
         if abono_x is None:
             flash(f"El abono del curso {n} debe ser un valor entero en pesos.", "error")
@@ -414,7 +438,7 @@ def crear_matricula():
         cursos.append({
             "categoria_base": cat_base, "categoria": cat_final,
             "precio_base": base_x, "precio": total_x, "abono": abono_x,
-            "fecha": fecha_x, "runt": runt_x,
+            "fecha": fecha_x, "runt": runt_x, "motivo": motivo_x,
         })
     if len({c["categoria"] for c in cursos}) != len(cursos):
         flash("No repitas la misma categoría dentro de la misma matrícula.", "error")
@@ -483,21 +507,22 @@ def crear_matricula():
                     datos_mat = (orden, anio, documento, c_cat,
                                  estado_matricula("Activo", c_precio, c_abono),
                                  c_precio, c_pbase, c_pbase - c_precio,
-                                 round((c_pbase - c_precio) * 100 / c_pbase, 2))
+                                 round((c_pbase - c_precio) * 100 / c_pbase, 2),
+                                 curso["motivo"])
                     if en_curso:
                         cur.execute("""
                             INSERT INTO matriculas
                                 (numero_orden, anio, numero_documento, categoria, estado, precio_total,
-                                 precio_base, descuento_valor, descuento_porcentaje,
+                                 precio_base, descuento_valor, descuento_porcentaje, descuento_motivo,
                                  fecha_registro, runt_registrado)
-                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                         """, datos_mat + (curso["fecha"], 1 if curso["runt"] else 0))
                     else:
                         cur.execute("""
                             INSERT INTO matriculas
                                 (numero_orden, anio, numero_documento, categoria, estado, precio_total,
-                                 precio_base, descuento_valor, descuento_porcentaje)
-                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                 precio_base, descuento_valor, descuento_porcentaje, descuento_motivo)
+                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                         """, datos_mat)
                     matricula_id = cur.execute("SELECT id FROM matriculas WHERE anio = %s AND numero_orden = %s",
                                                (anio, orden)).fetchone()["id"]
@@ -585,8 +610,10 @@ def editar_matricula(matricula_id):
     try:
         if request.method == "GET":
             fila = db.fetchone("""
-                SELECT m.id, m.numero_documento AS documento_original, m.categoria, m.estado,
-                       m.precio_base, m.precio_total, m.descuento_valor, m.descuento_porcentaje,
+                SELECT m.id, m.numero_orden, m.anio, m.numero_documento AS documento_original,
+                       m.categoria, m.estado, m.precio_base, m.precio_total,
+                       m.descuento_valor, m.descuento_porcentaje, m.descuento_motivo,
+                       m.fecha_registro, m.runt_registrado,
                        a.tipo_documento, a.nombres, a.apellidos, a.fecha_nacimiento,
                        a.lugar_nacimiento, a.sexo, a.estado_civil, a.grupo_sanguineo,
                        a.ocupacion, a.celular, a.email,
@@ -602,25 +629,36 @@ def editar_matricula(matricula_id):
             """, (matricula_id,))
             if not fila:
                 return "Matrícula no encontrada.", 404
-            categoria_actual = (fila["categoria"] or "").strip()
-            tipo_matricula, categoria_base = tipo_de_categoria(categoria_actual)
-            tarifas = db.fetchall(
-                "SELECT categoria FROM tarifas_categoria WHERE activo = 1 AND tipo = %s ORDER BY categoria",
-                (tipo_matricula,),
-            )
-            pagado = db.fetchone(
-                "SELECT COALESCE(SUM(valor), 0) AS total FROM pagos "
-                "WHERE id_matricula = %s AND anulado = 0",
-                (matricula_id,),
-            )["total"]
-            return render_template(
-                "editar_alumno.html",
-                alumno=fila,
-                pagado=pagado,
-                tarifas=tarifas,
-                tipo_matricula=tipo_matricula,
-                categoria_base=categoria_base,
-            )
+            tipo_matricula, categoria_base = tipo_de_categoria((fila["categoria"] or "").strip())
+            # Todas las tarifas activas (como al crear); si la categoría actual ya no tiene tarifa
+            # activa se agrega igual, para poder conservarla.
+            tarifas = list(db.fetchall(
+                "SELECT categoria, tipo, precio_base FROM tarifas_categoria "
+                "WHERE activo = 1 ORDER BY tipo, categoria"))
+            if not any(t["categoria"] == categoria_base and t["tipo"] == tipo_matricula for t in tarifas):
+                tarifas.append({"categoria": categoria_base, "tipo": tipo_matricula,
+                                "precio_base": fila["precio_base"] or fila["precio_total"]})
+            pagos = db.fetchone("""
+                SELECT COALESCE(SUM(CASE WHEN anulado = 0 THEN valor ELSE 0 END), 0) AS pagado,
+                       MAX(CASE WHEN anulado = 0 AND concepto = 'Abono histórico previo' THEN 1 ELSE 0 END) AS historico,
+                       MIN(CASE WHEN anulado = 0 THEN fecha_pago END) AS primer_pago
+                FROM pagos WHERE id_matricula = %s
+            """, (matricula_id,))
+            fecha_mat = a_fecha(fila["fecha_registro"])
+            primer_pago = a_fecha(pagos["primer_pago"])
+            # «Ya venía cursando»: se marca solo si hay abono histórico o la matrícula es anterior a su primer pago.
+            fila.update({
+                "codigo": f"{fila['numero_orden']}-{str(fila['anio'])[-2:]}",
+                "tipo_tarifa": tipo_matricula,
+                "tipo_form": next((k for k, c in TIPO_DESDE_FORMULARIO.items() if c == tipo_matricula), "curso"),
+                "categoria_base": categoria_base,
+                "pagado": pagos["pagado"],
+                "en_curso": bool(pagos["historico"]) or bool(fecha_mat and primer_pago and fecha_mat < primer_pago),
+                "fecha_matricula": fecha_mat.isoformat() if fecha_mat else "",
+                "runt_registrado": 1 if fila["runt_registrado"] else 0,
+            })
+            return render_template("editar_alumno.html", alumno=fila, tarifas=tarifas,
+                                   anio_actual=hoy().year)
 
         documento_original = request.form.get("documento_original", "").strip()
         documento = request.form.get("numero_documento", "").strip()
@@ -668,12 +706,39 @@ def editar_matricula(matricula_id):
                 or (descuento_valor and porcentaje)):
             raise DatosMatriculaInvalidos("El descuento debe ser positivo y no puede superar el precio base.")
         if porcentaje:
-            descuento_valor = round(base * porcentaje / 100)
+            # Mismo redondeo que el formulario (medio hacia arriba), para que el total coincida.
+            descuento_valor = int((Decimal(base) * Decimal(porcentaje_texto) / 100)
+                                  .quantize(Decimal(1), rounding=ROUND_HALF_UP))
         elif descuento_valor:
             porcentaje = round(descuento_valor * 100 / base, 2)
         total = base - descuento_valor
         if total <= 0:
             raise DatosMatriculaInvalidos("El total a pagar debe ser mayor a $0.")
+
+        # Si hay descuento tiene que quedar escrito por qué se aplicó.
+        descuento_motivo = " ".join(request.form.get("descuento_motivo", "").split()) or None
+        if descuento_valor > 0:
+            if not descuento_motivo:
+                raise DatosMatriculaInvalidos("Escribe el motivo del descuento (por qué se le aplica al alumno).")
+            if len(descuento_motivo) > 500:
+                raise DatosMatriculaInvalidos("El motivo del descuento admite hasta 500 caracteres.")
+        else:
+            descuento_motivo = None
+
+        # «Ya venía cursando»: la matrícula pasa a su fecha original (y se anota el RUNT).
+        en_curso = request.form.get("alumno_en_curso") == "1"
+        fecha_matricula, runt_ya = None, False
+        if en_curso:
+            try:
+                fecha_matricula = date.fromisoformat(request.form.get("fecha_matricula", "").strip())
+            except ValueError:
+                raise DatosMatriculaInvalidos("Escribe la fecha en que se matriculó el alumno.")
+            if fecha_matricula > hoy() or (hoy() - fecha_matricula).days > 1100:
+                raise DatosMatriculaInvalidos("La fecha de matrícula no puede ser futura ni de hace más de 3 años.")
+            runt_ya = request.form.get("runt_registrado") == "1"
+        tipo_nuevo = tipo_desde_formulario(request.form.get("tipo_matricula", ""))
+        if tipo_nuevo is None:
+            raise DatosMatriculaInvalidos("Selecciona el proceso: curso completo, renovación o recategorización.")
 
         responsable = {
             "tipo_documento": request.form.get("responsable_tipo_documento", "").strip(),
@@ -692,7 +757,8 @@ def editar_matricula(matricula_id):
         with db.transaccion() as cur:
             actual = cur.execute("""
                 SELECT m.id, m.numero_documento, m.categoria, m.estado, m.archivado, m.precio_base,
-                       m.precio_total, m.descuento_valor, m.descuento_porcentaje,
+                       m.precio_total, m.descuento_valor, m.descuento_porcentaje, m.descuento_motivo,
+                       m.fecha_registro, m.runt_registrado,
                        a.tipo_documento, a.nombres, a.apellidos, a.fecha_nacimiento,
                        a.lugar_nacimiento, a.sexo, a.estado_civil, a.grupo_sanguineo,
                        a.ocupacion, a.celular, a.email
@@ -703,7 +769,7 @@ def editar_matricula(matricula_id):
                 raise DatosMatriculaInvalidos("La matrícula no existe o ya fue archivada.")
             if documento_original != actual["numero_documento"]:
                 raise DatosMatriculaInvalidos("Los datos cambiaron. Recarga la página e intenta de nuevo.")
-            tipo_matricula, _base_actual = tipo_de_categoria(actual["categoria"])
+            tipo_matricula = tipo_nuevo
             categoria_base = " ".join(request.form.get("categoria", "").upper().split())
             categoria_final = armar_categoria(tipo_matricula, categoria_base)
             if not categoria_base or len(categoria_final) > 60:
@@ -766,9 +832,15 @@ def editar_matricula(matricula_id):
             cur.execute("""
                 UPDATE matriculas
                 SET categoria = %s, precio_base = %s, precio_total = %s,
-                    descuento_valor = %s, descuento_porcentaje = %s, estado = %s
+                    descuento_valor = %s, descuento_porcentaje = %s, descuento_motivo = %s,
+                    estado = %s
                 WHERE id = %s
-            """, (categoria_final, base, total, descuento_valor, porcentaje, estado, matricula_id))
+            """, (categoria_final, base, total, descuento_valor, porcentaje, descuento_motivo,
+                  estado, matricula_id))
+            if en_curso:
+                cur.execute(
+                    "UPDATE matriculas SET fecha_registro = %s, runt_registrado = %s WHERE id = %s",
+                    (fecha_matricula, 1 if runt_ya else 0, matricula_id))
 
             if any(responsable.values()):
                 if responsable_actual:
@@ -796,7 +868,9 @@ def editar_matricula(matricula_id):
                        "nombres": nombres, "apellidos": apellidos, **opcionales,
                        "categoria": categoria_final, "precio_base": base, "precio_total": total,
                        "descuento_valor": descuento_valor, "descuento_porcentaje": porcentaje,
-                       "estado": estado,
+                       "descuento_motivo": descuento_motivo, "estado": estado,
+                       "fecha_registro": fecha_matricula if en_curso else actual["fecha_registro"],
+                       "runt_registrado": (1 if runt_ya else 0) if en_curso else actual["runt_registrado"],
                        "responsable": responsable if any(responsable.values()) else None}
             _auditar(cur, "MATRICULA", matricula_id, "EDICION", session["uid"], antes, despues)
     except DatosMatriculaInvalidos as e:
@@ -898,6 +972,7 @@ def historial(matricula_id):
                COALESCE(m.precio_base, m.precio_total) AS precio_base,
                COALESCE(m.descuento_valor, 0) AS descuento_valor,
                COALESCE(m.descuento_porcentaje, 0) AS descuento_porcentaje,
+               m.descuento_motivo,
                a.numero_documento, a.tipo_documento, a.nombres, a.apellidos
         FROM matriculas m JOIN alumnos a ON a.numero_documento = m.numero_documento
         WHERE m.id = %s
@@ -920,7 +995,8 @@ def historial(matricula_id):
             d_despues = float(despues.get("descuento_valor") or 0)
             if d_antes != d_despues:
                 cambios_descuento.append({"fecha": e["fecha"], "usuario": e["usuario"],
-                                          "antes": d_antes, "despues": d_despues})
+                                          "antes": d_antes, "despues": d_despues,
+                                          "motivo": despues.get("descuento_motivo")})
     except Exception:
         current_app.logger.exception("No se pudo leer el historial de descuentos de %s", matricula_id)
     pagos = db.fetchall("""
