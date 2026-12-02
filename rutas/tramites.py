@@ -4,12 +4,20 @@ import time
 from flask import Blueprint, current_app, jsonify, render_template
 
 import db
+import auth
 from auth import login_required, permiso_requerido
+from permisos import ROLES_DE_TIENDA
 from utils import a_fecha, hoy
 
 bp = Blueprint("tramites", __name__)
 
-_cache = {"t": 0.0, "n": 0}
+_cache = {"cea": {"t": 0.0, "n": 0}, "james": {"t": 0.0, "n": 0}}
+
+
+def _ctx_usuario() -> str:
+    """Los usuarios de la tienda ven los trámites de James; el resto, los del CEA."""
+    usuario = auth.usuario_actual()
+    return "james" if usuario and usuario["rol"] in ROLES_DE_TIENDA else "cea"
 
 
 def _pendientes() -> list[dict]:
@@ -31,20 +39,23 @@ def _pendientes() -> list[dict]:
 
 def contar_pendientes_cacheado() -> int:
     """Número para la insignia del menú. Se cachea 60 s para no consultar en cada página."""
-    if time.time() - _cache["t"] > 60:
+    ctx = _ctx_usuario()
+    memo = _cache[ctx]
+    if time.time() - memo["t"] > 60:
         try:
-            resultado = db.fetchone("""
-                SELECT COUNT(*) AS n
-                FROM matriculas
-                WHERE (runt_registrado IS NULL OR runt_registrado = 0)
-                  AND estado <> 'Histórico' AND archivado = 0
-            """)
+            with db.contexto(ctx):
+                resultado = db.fetchone("""
+                    SELECT COUNT(*) AS n
+                    FROM matriculas
+                    WHERE (runt_registrado IS NULL OR runt_registrado = 0)
+                      AND estado <> 'Histórico' AND archivado = 0
+                """)
         except Exception:
             current_app.logger.exception("No se pudo actualizar el contador de pendientes RUNT")
         else:
-            _cache["n"] = int(resultado["n"]) if resultado else 0
-        _cache["t"] = time.time()
-    return _cache["n"]
+            memo["n"] = int(resultado["n"]) if resultado else 0
+        memo["t"] = time.time()
+    return memo["n"]
 
 
 @bp.route("/tramites")
@@ -77,5 +88,5 @@ def marcar_runt(matricula_id):
     )
     if afectadas != 1:
         return jsonify(ok=False, error="La matrícula no existe, es histórica o ya está registrada."), 404
-    _cache["t"] = 0  # refrescar la insignia
+    _cache[db.contexto_actual()]["t"] = 0  # refrescar la insignia
     return jsonify(ok=True)
