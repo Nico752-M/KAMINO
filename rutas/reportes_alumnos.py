@@ -142,6 +142,7 @@ def _cargar(filtros: dict) -> dict:
                COALESCE(m.precio_base, 0) AS precio_base,
                COALESCE(m.descuento_valor, 0) AS descuento_valor,
                COALESCE(m.descuento_porcentaje, 0) AS descuento_porcentaje,
+               m.descuento_motivo,
                COALESCE(m.precio_total, 0) AS precio_total,
                a.tipo_documento, a.numero_documento, a.nombres, a.apellidos,
                a.celular, a.email, a.fecha_nacimiento, a.lugar_nacimiento, a.sexo,
@@ -251,6 +252,7 @@ def _cargar(filtros: dict) -> dict:
         descripcion = f"{m['tipo_texto']} {m['categoria_base']}"
         if int(m["descuento_valor"]) > 0:
             descripcion += f" · Precio base {cop(m['precio_base'])}, descuento {cop(m['descuento_valor'])}"
+            descripcion += f" (motivo: {m['descuento_motivo'] or 'sin motivo registrado'})"
         base = {"alumno": m["alumno"], "documento": m["numero_documento"], "codigo": m["codigo"],
                 "categoria": f"{m['categoria_base']} ({m['tipo_texto']})"}
         movimientos.append({**base, "fecha": m["fecha_registro"], "movimiento": "Matrícula",
@@ -511,7 +513,8 @@ def _excel(filtros: dict, datos: dict) -> Response:
     enc_m = ["Código", "Fecha matrícula", "Tipo documento", "Documento", "Nombres", "Apellidos",
              "Celular", "Correo", "Fecha de nacimiento", "Lugar de nacimiento", "Sexo",
              "Estado civil", "Grupo sanguíneo", "Ocupación", "Proceso", "Categoría", "Estado",
-             "RUNT", "Precio base", "Descuento", "Descuento %", "Total a pagar", "Pagado", "Saldo",
+             "RUNT", "Precio base", "Descuento", "Descuento %", "Motivo del descuento", "Total a pagar",
+             "Pagado", "Saldo",
              "Nº de pagos", "Primer pago", "Último pago", "Responsable", "Documento responsable",
              "Celular responsable", "Relación con el alumno"]
     if por_pago:
@@ -527,7 +530,7 @@ def _excel(filtros: dict, datos: dict) -> Response:
                 m["tipo_texto"], m["categoria_base"], m["estado_texto"],
                 "Sí" if m["runt_registrado"] else "No",
                 int(m["precio_base"]), int(m["descuento_valor"]), f"{m['descuento_porcentaje']}%",
-                int(m["precio_total"]), int(m["pagado"]), m["saldo"], m["n_pagos"],
+                m["descuento_motivo"] or "", int(m["precio_total"]), int(m["pagado"]), m["saldo"], m["n_pagos"],
                 m["primer_pago"], m["ultimo_pago"], m["resp_nombre"], m["resp_documento"],
                 m["resp_celular"], m["resp_relacion"]]
         if por_pago:
