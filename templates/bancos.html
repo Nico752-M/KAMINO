@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% set nav = 'bancos' %}
-{% block titulo %}Bancos — CEA La 30{% endblock %}
+{% block titulo %}Bancos — {{ marca.titulo }}{% endblock %}
 {% block contenido %}
 {% set gestiona = 'gestionar_bancos' in permisos %}
 {% set origenes = {'PAGO': 'Pago de alumno', 'MANUAL': 'Manual', 'TRASLADO_CAJA': 'Traslado caja', 'TRASLADO_BANCO': 'Entre bancos'} %}
