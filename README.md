@@ -31,6 +31,7 @@ Aplicación web Flask con Oracle Autonomous Database, permisos individuales y PW
     - `018_consecutivos_ing_egr_tra.sql`: crea los consecutivos `ING`, `EGR` y `TRA`.
     - `019_renumerar_recibos_existentes.sql`: renumera los recibos que ya existían y crea `RECIBOS_RENUMERADOS`.
     - `021_cierres_editables.sql`: permiso «Anulación y edición de cierres anteriores» y marca de cierres modificados (columnas nuevas en `CAJAS`). Ejecútala antes de desplegar esta versión.
+    - `022_motivo_descuento.sql`: agrega `descuento_motivo` a `matriculas` (la razón del descuento). **Ejecútala ANTES de desplegar esta versión**: la app lee y escribe esa columna.
     - `correccion_consecutivos_ING_HIS.sql`: separa los abonos históricos (`HIS`) de los pagos nuevos (`ING`) y crea `SEQ_HISTORICOS`. Es una corrección puntual de los pagos 221 a 225 de la base de producción: en una base nueva no se ejecuta y la app debe tener `SEQ_HISTORICOS` creada de otra forma.
 13. Si la base todavía no tiene un administrador, crea el primero:
    `python crear_usuario.py admin --nombre \"Administrador\" --rol admin`
@@ -169,6 +170,9 @@ región para funciones; `gru1` se configura como esa única región.
 - Registro de alumnos y renovaciones con datos personales, responsable
   opcional, precio/descuento y abono inicial opcional.
 - Creación de matrículas con consecutivo anual.
+- Editar un alumno abre el mismo formulario por pasos de «Nueva Matrícula», con los campos ya llenos (incluido cambiar el proceso o marcar que ya venía cursando antes de la app).
+- Si una matrícula tiene descuento, el motivo es obligatorio y queda guardado; se ve en la lista, el historial, la auditoría y los reportes.
+- Enter no guarda formularios (solo el botón amarillo de confirmar); afecta a todos los formularios `POST` salvo el inicio de sesión y los marcados con `data-enter-ok`.
 - Tarifas administrables por categoría y autocompletado de alumno por documento
   al registrar cursos y renovaciones, con precios diferenciados para cada tipo.
 - Apertura/cierre individual de caja, consulta/reimpresión de movimientos y
