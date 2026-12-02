@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% set nav = 'alumnos' %}
-{% block titulo %}Alumnos — CEA La 30{% endblock %}
+{% block titulo %}Alumnos — {{ marca.titulo }}{% endblock %}
 
 {% macro tabla(filas, vacio) %}
   {% if filas %}
