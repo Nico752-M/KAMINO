@@ -21,6 +21,10 @@
   <div><span>Pagado</span><strong>{{ pagado|cop }}</strong></div>
   <div><span>Saldo</span><strong>{{ saldo|cop }}</strong></div>
 </div>
+{% if alumno.descuento_valor > 0 %}
+<p class="section-desc" style="margin:-.5rem 0 1rem"><i class="ri-price-tag-3-line"></i> <strong>Motivo del descuento:</strong>
+  {{ alumno.descuento_motivo or 'Sin motivo registrado (se puede completar desde Editar).' }}</p>
+{% endif %}
 {% if alumno.descuento_valor <= 0 and not cambios_descuento %}
 <p class="section-desc" style="margin:-.5rem 0 1rem"><i class="ri-price-tag-3-line"></i> A esta matrícula no se le ha aplicado descuento.</p>
 {% endif %}
@@ -28,12 +32,13 @@
 <section class="card-bento">
   <div class="grupo-titulo"><i class="ri-price-tag-3-line"></i> Cambios en el descuento</div>
   <div class="table-wrap"><table class="table-clean">
-    <thead><tr><th>Fecha</th><th>Antes</th><th>Después</th><th>Lo hizo</th></tr></thead>
+    <thead><tr><th>Fecha</th><th>Antes</th><th>Después</th><th>Motivo</th><th>Lo hizo</th></tr></thead>
     <tbody>{% for c in cambios_descuento %}
       <tr>
         <td>{{ c.fecha.strftime('%d/%m/%Y %H:%M') if c.fecha else '—' }}</td>
         <td>{{ c.antes|cop if c.antes else 'Sin descuento' }}</td>
         <td>{{ c.despues|cop if c.despues else 'Sin descuento' }}</td>
+        <td>{{ c.motivo or '—' }}</td>
         <td>{{ c.usuario or '—' }}</td>
       </tr>
     {% endfor %}</tbody>
