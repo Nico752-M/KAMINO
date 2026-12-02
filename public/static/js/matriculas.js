@@ -2,7 +2,10 @@
   "use strict";
   const modal = document.getElementById("matriculaModal");
   const abrir = document.getElementById("btnNuevaMatricula");
-  if (!modal || !abrir) return;
+  // El mismo formulario sirve para crear (se abre con «Nueva Matrícula») y para editar
+  // (la página lo trae abierto y con los campos llenos).
+  const esEdicion = !!modal && modal.dataset.modo === "editar";
+  if (!modal || (!abrir && !esEdicion)) return;
 
   const precioBase = document.getElementById("precioBase");
   const categoria = document.getElementById("matriculaCategoria");
@@ -12,6 +15,8 @@
   const descuentoPesos = document.getElementById("descuentoPesos");
   const descuentoPorcentaje = document.getElementById("descuentoPorcentaje");
   const precioTotal = document.getElementById("matriculaPrecio");
+  const campoMotivo = document.getElementById("campoMotivoDescuento");
+  const motivoDescuento = document.getElementById("descuentoMotivo");
   const form = modal.querySelector("form");
   const pasos = [...modal.querySelectorAll("[data-step-pane]")];
   const indicadores = [...modal.querySelectorAll("[data-step-indicator]")];
@@ -57,10 +62,21 @@
       }
     }
     if (pasoActual === pasos.length - 1) {
+      if (hayDescuento() && !motivoDescuento.value.trim()) {
+        motivoDescuento.focus();
+        alert("Escribe el motivo del descuento (por qué se le aplica).");
+        return false;
+      }
       for (const fila of document.querySelectorAll("#cursosExtra > div")) {
         if (!fila.querySelector("[name='extra_precio_base']").value) {
           fila.querySelector("[data-x-base]").focus();
           alert("Escribe el precio base de cada curso adicional.");
+          return false;
+        }
+        const motivoX = fila.querySelector("[data-x-motivo]");
+        if (soloDigitos(fila.querySelector("[data-x-desc]").value) > 0 && !motivoX.value.trim()) {
+          motivoX.focus();
+          alert("Escribe el motivo del descuento del curso adicional.");
           return false;
         }
       }
@@ -101,7 +117,21 @@
     const porcentaje = Number(descuentoPorcentaje.value) || 0;
     const descuento = pesos || Math.round(base * porcentaje / 100);
     precioTotal.value = base ? String(Math.max(base - descuento, 0)) : "";
+    actualizarMotivo(descuento > 0 && base > 0);
     mostrarSaldo();
+  }
+
+  // El motivo solo se pide (y se exige) cuando hay descuento.
+  function hayDescuento() {
+    const base = soloDigitos(precioBase.value);
+    const pesos = soloDigitos(descuentoPesos.value);
+    const porcentaje = Number(descuentoPorcentaje.value) || 0;
+    return base > 0 && (pesos || Math.round(base * porcentaje / 100)) > 0;
+  }
+  function actualizarMotivo(visible) {
+    campoMotivo.style.display = visible ? "" : "none";
+    motivoDescuento.required = visible;
+    if (!visible) motivoDescuento.value = "";
   }
 
   // Valor del selector "Proceso" -> código de tipo de las tarifas.
@@ -114,7 +144,7 @@
     type: opcion.dataset.tariffType || "",
   })).filter((opcion) => opcion.value);
 
-  function filtrarTarifas() {
+  function filtrarTarifas(conservarPrecio) {
     const tipo = TIPO_TARIFA[tipoMatricula.value] || "CURSO";
     const seleccion = categoria.value;
     categoria.innerHTML = "";
@@ -135,7 +165,7 @@
     });
 
     categoria.value = filtradas.some((opcion) => opcion.value === seleccion) ? seleccion : "";
-    precioBase.value = "";
+    if (conservarPrecio !== true) precioBase.value = "";
     calcularTotal();
   }
   categoria.addEventListener("change", () => {
@@ -143,8 +173,8 @@
     precioBase.value = precio ? window.formatearMiles(precio) : "";
     calcularTotal();
   });
-  tipoMatricula.addEventListener("change", filtrarTarifas);
-  filtrarTarifas();
+  tipoMatricula.addEventListener("change", () => filtrarTarifas());
+  filtrarTarifas(esEdicion);   // al editar se conserva el precio que ya tenía la matrícula
 
   const camposAlumno = {
     tipo_documento: document.getElementById("matriculaTipoDocumento"),
@@ -163,7 +193,7 @@
   let consultaDocumento = 0;
   documento.addEventListener("blur", async () => {
     const numero = documento.value.trim();
-    if (!numero) return;
+    if (!numero || !documento.dataset.documentLookupUrl) return;   // al editar no se autocompleta
     Object.entries(autocompletados).forEach(([nombre, valor]) => {
       if (camposAlumno[nombre].value === valor) camposAlumno[nombre].value = "";
     });
@@ -221,6 +251,7 @@
     const hoyLocal = new Date();
     fechaOriginal.max = hoyLocal.getFullYear() + "-" +
       String(hoyLocal.getMonth() + 1).padStart(2, "0") + "-" + String(hoyLocal.getDate()).padStart(2, "0");
+    if (esEdicion) return;   // al editar, «pagado hasta hoy» es solo informativo
     document.getElementById("campoMetodoPago").style.display = activo ? "none" : "";
     document.getElementById("lblAbonoInicial").textContent =
       activo ? "Lo que ya ha pagado hasta hoy (COP)" : "Abono inicial (COP)";
@@ -267,6 +298,9 @@
     const base = soloDigitos(fila.querySelector("[data-x-base]").value);
     const pesos = soloDigitos(fila.querySelector("[data-x-desc]").value);
     const total = Math.max(base - pesos, 0);
+    const conDescuento = base > 0 && pesos > 0;
+    fila.querySelector("[data-x-campo-motivo]").style.display = conDescuento ? "" : "none";
+    if (!conDescuento) fila.querySelector("[data-x-motivo]").value = "";
     fila.querySelector("[name='extra_precio_base']").value = base ? String(base) : "";
     fila.querySelector("[name='extra_precio_total']").value = base ? String(total) : "";
     const abono = soloDigitos(fila.querySelector("[name='extra_abono']").value);
@@ -332,6 +366,8 @@
           '<input type="hidden" name="extra_precio_total"></div>' +
         '<div class="field"><label class="lbl">Descuento ($)</label>' +
           '<input class="input-clean" inputmode="numeric" data-money-input data-x-desc placeholder="Ej: 50.000"></div>' +
+        '<div class="field" data-x-campo-motivo style="display:none;grid-column:1/-1"><label class="lbl">¿Por qué se aplica este descuento? <span class="required-mark">*</span></label>' +
+          '<input class="input-clean" name="extra_descuento_motivo" data-x-motivo maxlength="500" placeholder="Ej: Es referido, convenio con empresa…"></div>' +
         '<div class="field"><label class="lbl">Abono / ya pagado (COP)</label>' +
           '<input class="input-clean" inputmode="numeric" data-money-input name="extra_abono" value="0">' +
           '<p class="hint" data-x-saldo></p></div>' +
@@ -367,8 +403,12 @@
   // Al cambiar entre Curso completo / Renovación / Recategorización las categorías disponibles cambian: se limpian las filas
   tipoMatricula.addEventListener("change", limpiarExtras);
 
-  const cerrar = () => modal.classList.remove("open");
-  abrir.addEventListener("click", () => {
+  // Al editar, cerrar o cancelar vuelve a la lista sin guardar nada.
+  const cerrar = () => {
+    if (esEdicion) { window.location.href = modal.dataset.volver || "/alumnos"; return; }
+    modal.classList.remove("open");
+  };
+  if (abrir) abrir.addEventListener("click", () => {
     form.reset();
     limpiarExtras();
     actualizarEnCurso();
@@ -376,6 +416,7 @@
     lookupMessage.textContent = "";
     descuentoPesos.value = "";
     descuentoPorcentaje.value = "";
+    actualizarMotivo(false);
     form.querySelectorAll("[data-money-input]").forEach(window.formatearCampoMoneda);
     filtrarTarifas();
     mostrarSaldo();
@@ -389,6 +430,7 @@
     if (!enlace) return;
     evento.preventDefault();
     enlace.closest("details")?.removeAttribute("open");
+    if (!abrir) return;
     abrir.click();
     documento.value = enlace.dataset.documento;
     documento.dispatchEvent(new Event("blur"));
@@ -399,8 +441,18 @@
   });
   btnAnterior.addEventListener("click", () => mostrarPaso(Math.max(pasoActual - 1, 0)));
   form.addEventListener("submit", (evento) => {
-    if (!validarPaso()) evento.preventDefault();
+    // Solo el botón amarillo «Guardar» confirma. Un Enter sin querer nunca guarda.
+    if (evento.submitter && evento.submitter !== btnGuardar) { evento.preventDefault(); return; }
+    if (pasoActual !== pasos.length - 1 || !validarPaso()) evento.preventDefault();
   });
   document.getElementById("btnCerrarMatricula").addEventListener("click", cerrar);
   document.getElementById("btnCancelarMatricula").addEventListener("click", cerrar);
+
+  if (esEdicion) {
+    // Ya viene abierto y lleno desde el servidor: solo se ajustan los cálculos y se muestra el paso 1.
+    // «Pagado hasta hoy» (#abonoInicial) hace que el saldo muestre lo que realmente falta por pagar.
+    actualizarEnCurso();
+    calcularTotal();
+    mostrarPaso(0);
+  }
 })();
