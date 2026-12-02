@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% set nav = 'alumnos' %}
 {% set ajax = true %}
-{% block titulo %}Cuenta del alumno — CEA La 30{% endblock %}
+{% block titulo %}Cuenta del alumno — {{ marca.titulo }}{% endblock %}
 {% block contenido %}
 {% set puede = 'gestionar_costos' in permisos and not alumno.archivado %}
 <div class="section-header">
