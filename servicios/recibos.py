@@ -4,6 +4,7 @@ from io import BytesIO
 
 from config import Config
 from utils import cop
+from servicios.marca import marca
 
 MM = 72 / 25.4
 ANCHO = 80 * MM
@@ -88,7 +89,7 @@ class _Ticket:
         alto = self._altura() + 10 * MM
         buf = BytesIO()
         c = canvas.Canvas(buf, pagesize=(ANCHO, alto))
-        c.setTitle("Recibo CEA La 30")
+        c.setTitle(f"Recibo {marca()['titulo']}")
         util = ANCHO - 2 * MARGEN
         y = alto
         for cmd in self.cmds:
@@ -151,10 +152,12 @@ def _datos_finales(t: _Ticket, d: dict) -> None:
 
 
 def _datos_escuela(t: _Ticket) -> None:
-    t.texto("CEA LA 30", F_TITULO, "C", ROJO)
-    t.texto("Centro de Enseñanza Automovilística", F_PEQUE, "C", GRIS)
+    m = marca()
+    t.texto(m["nombre"], F_TITULO, "C", ROJO)
+    if m["subtitulo"]:
+        t.texto(m["subtitulo"], F_PEQUE, "C", GRIS)
     ubicacion = " · ".join(valor for valor in (
-        Config.CEA_CIUDAD, f"NIT: {Config.CEA_NIT}" if Config.CEA_NIT else ""
+        m["ciudad"], f"NIT: {m['nit']}" if m["nit"] else ""
     ) if valor)
     if ubicacion:
         t.texto(ubicacion, F_PEQUE, "C", GRIS)
@@ -233,7 +236,8 @@ def generar_recibo_caja_cea_pdf(d: dict) -> bytes:
     margen = 14 * MM
     util = ancho - 2 * margen
     mitad = alto / 2
-    nit = Config.CEA_NIT or "901837104"
+    m = marca()
+    nit = m["nit_recibo"]
     fecha = d.get("fecha") or datetime.now()
 
     buf = BytesIO()
@@ -268,7 +272,8 @@ def generar_recibo_caja_cea_pdf(d: dict) -> bytes:
         c.setFillColorRGB(0.12, 0.12, 0.12)
         c.rect(margen, top - 9 * MM, util, 9 * MM, stroke=0, fill=1)
         texto(ancho / 2, top - 6.2 * MM,
-              f"CEA LA 30 - NIT {nit}  CRA 30 #15-14  |  RECIBO DE CAJA",
+              f"{m['nombre']}" + (f" - NIT {nit}" if nit else "")
+              + (f"  {m['direccion']}" if m["direccion"] else "") + "  |  RECIBO DE CAJA",
               "Helvetica-Bold", 11.5, "C", (1, 1, 1))
         # Marco general
         marco_alto = mitad - 16 * MM
@@ -372,6 +377,6 @@ def generar_recibo_caja_cea_pdf(d: dict) -> bytes:
     c.setStrokeColorRGB(0.5, 0.5, 0.5)
     c.line(margen, mitad, ancho - margen, mitad)
     c.setDash()
-    copia(mitad, "COPIA CEA")
+    copia(mitad, m["copia"])
     c.save()
     return buf.getvalue()
