@@ -58,6 +58,23 @@
     f.querySelector('[name="motivo"]').value = motivo.trim();
   }, true);
 
+  // ── Enter NO confirma formularios que guardan datos ──
+  // Para registrar o guardar hay que pulsar el botón amarillo de confirmar. Así un Enter
+  // sin querer al escribir rápido no crea una matrícula, un movimiento o un pago.
+  // Se respetan: los botones y enlaces (Enter sobre ellos sí los activa), los cuadros de
+  // texto largo (Enter = salto de línea) y los formularios de búsqueda (method="get"),
+  // el inicio de sesión (.login-card) y cualquiera marcado con data-enter-ok.
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.isComposing) return;
+    const campo = e.target;
+    if (!campo || !campo.matches || !campo.matches("input, select")) return;
+    if (campo.matches('input[type="submit"], input[type="button"], input[type="reset"], input[type="image"]')) return;
+    const f = campo.form;
+    if (!f || f.matches(".login-card, [data-enter-ok]")) return;
+    if ((f.getAttribute("method") || "get").toLowerCase() !== "post") return;
+    e.preventDefault();
+  }, true);
+
   // ── Pesos: separador de miles solo visual, los formularios envían dígitos ──
   const soloDigitos = (valor) => String(valor || "").replace(/\D/g, "");
   window.soloDigitos = soloDigitos;
