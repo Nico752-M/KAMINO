@@ -11,6 +11,7 @@ from xml.sax.saxutils import escape
 from flask import Blueprint, Response, current_app, flash, redirect, request, url_for
 
 import db
+from servicios.marca import marca
 from auth import login_required, permiso_requerido, permisos_actuales
 from rutas.alumnos import _like, _normalizar_busqueda
 from servicios.matriculas import ETIQUETA_TIPO, tipo_de_categoria
@@ -413,7 +414,7 @@ def _excel(filtros: dict, datos: dict) -> Response:
     # ── Resumen general ──
     hoja = libro.active
     hoja.title = "Resumen"
-    hoja.append(["Reporte de alumnos — CEA La 30"])
+    hoja.append([f"Reporte de alumnos — {marca()['titulo']}"])
     hoja["A1"].font = Font(bold=True, size=14)
     hoja.append(["Alcance", _descripcion(filtros, datos)])
     hoja.append(["Generado", ahora().strftime("%d/%m/%Y %H:%M")])
@@ -606,7 +607,7 @@ def _pdf(filtros: dict, datos: dict) -> Response:
     salida = BytesIO()
     pdf = SimpleDocTemplate(salida, pagesize=landscape(letter), leftMargin=10 * mm,
                             rightMargin=10 * mm, topMargin=12 * mm, bottomMargin=14 * mm,
-                            title="Reporte de alumnos — CEA La 30")
+                            title=f"Reporte de alumnos — {marca()['titulo']}")
     estilos = getSampleStyleSheet()
     estilos.add(ParagraphStyle(name="TituloRep", parent=estilos["Title"], alignment=TA_CENTER,
                                fontSize=16, leading=20))
@@ -639,7 +640,7 @@ def _pdf(filtros: dict, datos: dict) -> Response:
         story.extend([Spacer(1, 10), Paragraph(titulo, estilos["Heading2"])])
 
     story = [
-        Paragraph("REPORTE DE ALUMNOS — CEA LA 30", estilos["TituloRep"]),
+        Paragraph(escape(f"REPORTE DE ALUMNOS — {marca()['nombre']}"), estilos["TituloRep"]),
         Paragraph(escape(_descripcion(filtros, datos)) + f" · Generado el {ahora():%d/%m/%Y %H:%M}",
                   estilos["BodyText"]),
         Spacer(1, 6),
