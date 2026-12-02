@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% set nav = 'alumnos' %}
-{% block titulo %}Editar alumno — CEA La 30{% endblock %}
+{% block titulo %}Editar alumno — {{ marca.titulo }}{% endblock %}
 {% block contenido %}
 {#- Misma pantalla por pasos que «Nueva Matrícula», pero con los datos del alumno ya llenos.
     El formulario vive en parciales/form_matricula.html y se abre solo al entrar. -#}
