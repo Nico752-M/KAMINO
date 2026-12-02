@@ -32,6 +32,7 @@ Aplicación web Flask con Oracle Autonomous Database, permisos individuales y PW
     - `019_renumerar_recibos_existentes.sql`: renumera los recibos que ya existían y crea `RECIBOS_RENUMERADOS`.
     - `021_cierres_editables.sql`: permiso «Anulación y edición de cierres anteriores» y marca de cierres modificados (columnas nuevas en `CAJAS`). Ejecútala antes de desplegar esta versión.
     - `022_motivo_descuento.sql`: agrega `descuento_motivo` a `matriculas` (la razón del descuento). **Ejecútala ANTES de desplegar esta versión**: la app lee y escribe esa columna.
+    - Escuela de Todo en Tránsito (James), en este orden: `023_james_acceso_cea.sql` (como `CEA_APP`), `024_james_escuela.sql` (como `CEA_JAMES`) y `025_james_permisos.sql` (como `CEA_APP`). Crean sus estudiantes, matrículas, pagos y caja propios, separados del CEA. Ver `tienda/LEEME.md`.
     - `correccion_consecutivos_ING_HIS.sql`: separa los abonos históricos (`HIS`) de los pagos nuevos (`ING`) y crea `SEQ_HISTORICOS`. Es una corrección puntual de los pagos 221 a 225 de la base de producción: en una base nueva no se ejecuta y la app debe tener `SEQ_HISTORICOS` creada de otra forma.
 13. Si la base todavía no tiene un administrador, crea el primero:
    `python crear_usuario.py admin --nombre \"Administrador\" --rol admin`
