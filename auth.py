@@ -77,13 +77,14 @@ def _cargar_sesion():
     if guardado and time.monotonic() - guardado[0] < _TTL_SESION:
         g.usuario_actual, g.permisos_actuales = guardado[1], guardado[2]
         return
-    filas = db.fetchall("""
-        SELECT u.id, u.nombre, u.rol, u.activo, pp.codigo
-        FROM usuarios u
-        LEFT JOIN perfiles pf ON pf.usuario_id = u.id
-        LEFT JOIN perfil_permisos pp ON pp.perfil_id = pf.id
-        WHERE u.id = %s
-    """, (uid,))
+    with db.contexto("cea"):   # los usuarios y permisos viven solo en CEA_APP
+        filas = db.fetchall("""
+            SELECT u.id, u.nombre, u.rol, u.activo, pp.codigo
+            FROM usuarios u
+            LEFT JOIN perfiles pf ON pf.usuario_id = u.id
+            LEFT JOIN perfil_permisos pp ON pp.perfil_id = pf.id
+            WHERE u.id = %s
+        """, (uid,))
     if filas:
         fila = filas[0]
         g.usuario_actual = {
