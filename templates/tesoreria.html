@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% set nav = 'caja' %}
-{% block titulo %}Caja — CEA La 30{% endblock %}
+{% block titulo %}Caja — {{ marca.titulo }}{% endblock %}
 {% block contenido %}
 {% set tab_inicial = 'caja-pendientes' if (request.args.get('pendientes') and 'confirmar_pagos' in permisos) else 'caja-historial' if (recibo_q or request.args.get('historial') or request.args.get('pagina')) else ('caja-turno' if puede_cobrar else 'caja-cierres') %}
 <div class="section-header cash-page-header">
