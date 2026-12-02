@@ -19,6 +19,17 @@ Vive en esta carpeta y usa su propio usuario de Oracle, aparte del CEA.
 ## Tablas (todas empiezan por `t_`)
 `t_productos`, `t_ventas`, `t_venta_items`, `t_movimientos` (historial de entradas y salidas), `t_ajustes`.
 
+## Escuela de la tienda (estudiantes y matriculados de James)
+Quien entra con un rol de la tienda usa los mismos módulos de alumnos, matrículas, pagos, caja, bancos,
+costos, trámites y reportes que el CEA, pero sobre tablas propias en `CEA_JAMES` (mismos nombres que en
+`CEA_APP`). Los datos del CEA y los de James nunca se mezclan: el esquema se elige por el rol del usuario
+(`db.py`, `app.py`). Los usuarios, perfiles y permisos siguen en `CEA_APP`.
+- Scripts de Oracle, en este orden: `migrations/023_james_acceso_cea.sql` (como `CEA_APP`),
+  `migrations/024_james_escuela.sql` (como `CEA_JAMES`) y `migrations/025_james_permisos.sql` (como `CEA_APP`).
+- Recibos y reportes salen con los datos de James: variables `JAMES_NOMBRE`, `JAMES_NIT`,
+  `JAMES_DIRECCION` y `JAMES_CIUDAD`.
+- Los permisos de alumnos y caja se asignan desde la pantalla «Usuarios» de la tienda.
+
 ## Usuario de la tienda
     python crear_usuario.py "admin 2" --nombre "Admin 2" --rol tienda
 La contraseña se escribe al ejecutarlo (no se guarda en ningún archivo). El rol `tienda` solo ve la tienda.
