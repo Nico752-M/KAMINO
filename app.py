@@ -9,6 +9,8 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 import auth
 import db
 from config import Config
+from permisos import ROLES_DE_TIENDA
+from servicios.marca import marca
 from utils import cop, fecha_larga
 
 STATIC_DIR = Path(__file__).resolve().parent / "public" / "static"
@@ -46,7 +48,7 @@ def create_app() -> Flask:
         aceptada = request.cookies.get("cea_v", "")
         if not (aceptada.isalnum() and aceptada.isascii() and len(aceptada) <= 12):
             aceptada = ""
-        datos = {"csrf_token": auth.token_csrf,
+        datos = {"csrf_token": auth.token_csrf, "marca": marca(),
                  "asset_v": aceptada or Config.ASSET_V,   # versión que ese dispositivo aceptó
                  "version_actual": Config.ASSET_V,
                  "hay_version_nueva": bool(aceptada) and aceptada != Config.ASSET_V,
@@ -57,6 +59,20 @@ def create_app() -> Flask:
             from rutas.tramites import contar_pendientes_cacheado
             datos["runt_pendientes"] = contar_pendientes_cacheado()
         return datos
+
+    # ── Base de datos según el usuario ──
+    # Alumnos, pagos, caja, bancos, costos, trámites, reportes y dashboard son los mismos módulos para
+    # el CEA y para Todo en Tránsito (James). Quien entra con un rol de la tienda trabaja sobre las
+    # tablas de CEA_JAMES; todos los demás, sobre CEA_APP. Nunca se mezclan.
+    _MODULOS_ESCUELA = {"dashboard", "alumnos", "pagos", "caja", "bancos", "costos",
+                        "tramites", "reportes_alumnos"}
+
+    @app.before_request
+    def elegir_base_de_datos():
+        if request.blueprint in _MODULOS_ESCUELA and "uid" in session:
+            usuario = auth.usuario_actual()   # se carga siempre desde CEA_APP
+            if usuario and usuario["rol"] in ROLES_DE_TIENDA:
+                db.usar_contexto("james")
 
     # ── Seguridad ──
     @app.before_request
