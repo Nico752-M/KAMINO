@@ -19,6 +19,32 @@ from config import Config
 _pool = None
 
 
+# ───────── Dos bases de datos: «cea» (CEA_APP) y «james» (CEA_JAMES) ─────────
+# Cada petición trabaja con una sola: «cea» salvo que app.py marque «james» para un usuario de la
+# tienda dentro de los módulos de alumnos, caja, etc. Los datos nunca se mezclan: son esquemas distintos.
+def contexto_actual() -> str:
+    return g.get("db_ctx", "cea") if has_request_context() else "cea"
+
+
+def usar_contexto(ctx: str) -> None:
+    if has_request_context():
+        g.db_ctx = ctx
+
+
+@contextmanager
+def contexto(ctx: str):
+    """Usa temporalmente otra base de datos (p. ej. leer usuarios siempre del CEA)."""
+    if not has_request_context():
+        yield
+        return
+    anterior = g.get("db_ctx", "cea")
+    g.db_ctx = ctx
+    try:
+        yield
+    finally:
+        g.db_ctx = anterior
+
+
 def _pos(sql: str) -> str:
     """%s (estilo MySQL) -> :1, :2, ... (estilo Oracle)."""
     n = 0
@@ -88,8 +114,22 @@ def _conectar():
         _registrar_medicion(inicio)
 
 
+def _conectar_james():
+    from tienda import datos  # import tardío: tienda.datos importa este módulo
+    inicio = time.perf_counter()
+    try:
+        return datos._get_pool().acquire()
+    finally:
+        _registrar_medicion(inicio)
+
+
 def _obtener():
-    """Una sola conexión por petición.Devuelve (conexión, es_propia)."""
+    """Una sola conexión por petición y por base de datos. Devuelve (conexión, es_propia)."""
+    if has_request_context() and g.get("db_ctx") == "james":
+        cnx = getattr(g, "db_cnx_james", None)
+        if cnx is None:
+            cnx = g.db_cnx_james = _conectar_james()
+        return cnx, False
     if has_request_context():
         cnx = getattr(g, "db_cnx", None)
         if cnx is None:
@@ -99,12 +139,13 @@ def _obtener():
 
 
 def cerrar_conexion_request(exc=None):
-    cnx = g.pop("db_cnx", None)
-    if cnx is not None:
-        try:
-            cnx.close()
-        except Exception:
-            pass
+    for nombre in ("db_cnx", "db_cnx_james"):
+        cnx = g.pop(nombre, None)
+        if cnx is not None:
+            try:
+                cnx.close()
+            except Exception:
+                pass
 
 
 def _registrar_medicion(inicio: float, consulta: bool = False) -> None:
