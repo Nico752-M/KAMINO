@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% set nav = 'tramites' %}
-{% block titulo %}Trámites — CEA La 30{% endblock %}
+{% block titulo %}Trámites — {{ marca.titulo }}{% endblock %}
 
 {% macro grupo(titulo, desc, filas, clase) %}
   {% if filas %}
