@@ -66,6 +66,8 @@ _CACHE: dict = {}
 
 def cacheado(clave: str, ttl: int, consulta):
     """Devuelve el resultado guardado si tiene menos de `ttl` segundos."""
+    import db  # import tardío
+    clave = f"{db.contexto_actual()}:{clave}"
     guardado = _CACHE.get(clave)
     if guardado and _time.monotonic() - guardado[0] < ttl:
         return guardado[1]
@@ -76,4 +78,5 @@ def cacheado(clave: str, ttl: int, consulta):
 
 def invalidar_cache(*claves: str) -> None:
     for clave in claves:
-        _CACHE.pop(clave, None)
+        for ctx in ("cea", "james"):
+            _CACHE.pop(f"{ctx}:{clave}", None)
